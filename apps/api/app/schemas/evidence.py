@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.evidence import (
     BundleStatus, EvidenceKind, EvidenceLinkType, EvidenceReviewStatus, EvidenceStrength,
-    ExhibitStatus, GapStatus, WitnessKind, WitnessPrepStatus,
+    ExhibitStatus, GapStatus, IssueAuthorityType, WitnessKind, WitnessPrepStatus,
 )
 
 
@@ -33,6 +33,37 @@ class IssueRead(ORMModel):
     priority: int
     source: str
     metadata_json: dict
+    created_at: datetime
+
+
+class IssueAuthorityCreate(BaseModel):
+    """The authority edge: tie one legal proposition to one issue.
+
+    Either point at a known corpus row (statute_section_id / judgment_id) or
+    record a citation-only authority with authority_type other. Both FKs being
+    absent is allowed; both being present is not.
+    """
+
+    authority_type: IssueAuthorityType = IssueAuthorityType.OTHER
+    statute_section_id: UUID | None = None
+    judgment_id: UUID | None = None
+    citation: str | None = Field(default=None, max_length=500)
+    proposition: str = Field(min_length=3)
+    source_url: str | None = None
+    verified: bool = False
+
+
+class IssueAuthorityRead(ORMModel):
+    id: UUID
+    issue_id: UUID
+    authority_type: IssueAuthorityType
+    statute_section_id: UUID | None
+    judgment_id: UUID | None
+    citation: str | None
+    proposition: str
+    source_url: str | None
+    verified: bool
+    created_by_membership_id: UUID | None
     created_at: datetime
 
 

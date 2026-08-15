@@ -110,6 +110,7 @@ export interface AIRunRead {
   actual_output_tokens: number | null;
   routing_json: Record<string, unknown>;
   retrieval_json: Record<string, unknown>;
+  tool_calls_json?: unknown[];
   response_text: string | null;
   verification_status: AIVerificationStatus;
   verification_summary_json: Record<string, unknown>;
@@ -251,7 +252,7 @@ export interface AgendaItem {
   detail?: string | null;
 }
 
-export type AgentRecipe = "hearing_prep";
+export type AgentRecipe = "hearing_prep" | "attack_my_case";
 
 export interface AgentRecipeRead {
   recipe: AgentRecipe;
@@ -305,7 +306,6 @@ export interface AgentRunRead {
 export interface AgentRunReview {
   approved: boolean;
   notes?: string | null;
-  reviewer?: string | null;
 }
 
 export type AgentRunStatus = "running" | "awaiting_approval" | "approved" | "rejected" | "failed";
@@ -4091,6 +4091,32 @@ export interface InvoiceReviewRequest {
 }
 
 export type InvoiceStatus = "draft" | "review" | "issued" | "partially_paid" | "paid" | "void";
+
+export interface IssueAuthorityCreate {
+  authority_type: IssueAuthorityType;
+  statute_section_id?: string | null;
+  judgment_id?: string | null;
+  citation?: string | null;
+  proposition: string;
+  source_url?: string | null;
+  verified: boolean;
+}
+
+export interface IssueAuthorityRead {
+  id: string;
+  issue_id: string;
+  authority_type: IssueAuthorityType;
+  statute_section_id: string | null;
+  judgment_id: string | null;
+  citation: string | null;
+  proposition: string;
+  source_url: string | null;
+  verified: boolean;
+  created_by_membership_id: string | null;
+  created_at: string;
+}
+
+export type IssueAuthorityType = "statute" | "rule" | "judgment" | "constitution" | "procedure" | "other";
 
 export interface IssueCreate {
   code: string;

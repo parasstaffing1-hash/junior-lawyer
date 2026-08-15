@@ -75,6 +75,43 @@ class WitnessPrepStatus(StrEnum):
     USED = "used"
 
 
+class IssueAuthorityType(StrEnum):
+    """Kinds of authority that can be tied to a litigation issue.
+
+    Values mirror the remedies authority vocabulary so an issue, a remedy
+    candidate and a drafting pack can cite the same statute or judgment.
+    """
+
+    STATUTE = "statute"
+    RULE = "rule"
+    JUDGMENT = "judgment"
+    CONSTITUTION = "constitution"
+    PROCEDURE = "procedure"
+    OTHER = "other"
+
+
+class IssueAuthorityLink(Base, UUIDMixin, TimestampMixin):
+    """The authority edge: one legal proposition tied to one issue.
+
+    The link is to a statute section or a judgment where the corpus knows one;
+    a citation-only link (authority_type OTHER) is allowed so an issue can
+    record an authority that has not been ingested yet. `proposition` is what
+    the authority stands for on this issue — the point counsel will argue.
+    """
+
+    __tablename__ = "issue_authority_links"
+
+    issue_id: Mapped[UUID] = mapped_column(ForeignKey("litigation_issues.id", ondelete="CASCADE"), index=True)
+    authority_type: Mapped[IssueAuthorityType] = mapped_column(Enum(IssueAuthorityType, native_enum=False), default=IssueAuthorityType.OTHER, index=True)
+    statute_section_id: Mapped[UUID | None] = mapped_column(ForeignKey("statute_sections.id", ondelete="SET NULL"), nullable=True, index=True)
+    judgment_id: Mapped[UUID | None] = mapped_column(ForeignKey("judgments.id", ondelete="SET NULL"), nullable=True, index=True)
+    citation: Mapped[str | None] = mapped_column(String(500), nullable=True, index=True)
+    proposition: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_by_membership_id: Mapped[UUID | None] = mapped_column(ForeignKey("organization_memberships.id", ondelete="SET NULL"), nullable=True)
+
+
 class LitigationIssue(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "litigation_issues"
     __table_args__ = (UniqueConstraint("matter_id", "code", name="uq_litigation_issue_matter_code"),)

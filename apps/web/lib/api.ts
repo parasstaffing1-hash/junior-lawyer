@@ -236,6 +236,8 @@ export type EvidenceGraph = G.EvidenceGraphRead;
 export type IssueStanding = G.IssueStandingRead;
 export type EvidenceRecord = G.EvidenceItemRead;
 export type EvidenceWitnessRecord = G.WitnessRead;
+export type IssueAuthorityRecord = G.IssueAuthorityRead;
+export type IssueAuthorityType = G.IssueAuthorityType;
 export type Hearing = G.HearingRead;
 export type IntegrationCatalogRecord = G.IntegrationCatalogItem;
 export type IntegrationConnectionCreatePayload = any;
@@ -434,6 +436,9 @@ export const getLegalDataDashboard = (): Promise<G.LegalDataDashboard> => apiFet
 export const getLegalDataFeeds = (): Promise<G.LegalDataFeedRead[]> => apiFetch("/legal-data/feeds");
 export const getLegalDataRuns = (): Promise<G.IngestionRunRead[]> => apiFetch("/legal-data/runs");
 export const getLitigationIssues = (matterId: string): Promise<G.IssueRead[]> => apiFetch(`/evidence/matters/${matterId}/issues`);
+export const getIssueAuthorities = (issueId: string): Promise<G.IssueAuthorityRead[]> => apiFetch(`/evidence/issues/${issueId}/authorities`);
+export const addIssueAuthority = (issueId: string, payload: Record<string, unknown>): Promise<G.IssueAuthorityRead> => apiFetch(`/evidence/issues/${issueId}/authorities`, jsonBody(payload));
+export const removeIssueAuthority = (authorityId: string): Promise<void> => apiFetch(`/evidence/authorities/${authorityId}`, { method: "DELETE" });
 export const getMatterHealthAnalytics = (): Promise<G.MatterHealthRead[]> => apiFetch("/analytics/matter-health");
 export const getMatterPlaybooks = (): Promise<G.MatterPlaybookRead[]> => apiFetch("/knowledge/playbooks");
 export const getMatterProcedures = (matterId: string): Promise<G.MatterProcedureRead[]> => apiFetch(`/procedure/matters/${matterId}`);

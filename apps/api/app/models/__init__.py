@@ -388,13 +388,15 @@ __all__ += [
 from app.models.evidence import (
     BundleStatus, EvidenceBundle, EvidenceBundleItem, EvidenceExhibit, EvidenceGap, EvidenceIssueLink,
     EvidenceItem, EvidenceKind, EvidenceLinkType, EvidenceReviewStatus, EvidenceStrength, EvidenceWitness,
-    EvidenceWitnessLink, ExhibitStatus, GapStatus, LitigationIssue, WitnessKind, WitnessPrepQuestion, WitnessPrepStatus,
+    EvidenceWitnessLink, ExhibitStatus, GapStatus, IssueAuthorityLink, IssueAuthorityType, LitigationIssue,
+    WitnessKind, WitnessPrepQuestion, WitnessPrepStatus,
 )
 
 __all__ += [
     "BundleStatus", "EvidenceBundle", "EvidenceBundleItem", "EvidenceExhibit", "EvidenceGap", "EvidenceIssueLink",
     "EvidenceItem", "EvidenceKind", "EvidenceLinkType", "EvidenceReviewStatus", "EvidenceStrength", "EvidenceWitness",
-    "EvidenceWitnessLink", "ExhibitStatus", "GapStatus", "LitigationIssue", "WitnessKind", "WitnessPrepQuestion", "WitnessPrepStatus",
+    "EvidenceWitnessLink", "ExhibitStatus", "GapStatus", "IssueAuthorityLink", "IssueAuthorityType",
+    "LitigationIssue", "WitnessKind", "WitnessPrepQuestion", "WitnessPrepStatus",
 ]
 
 from app.models.knowledge import (

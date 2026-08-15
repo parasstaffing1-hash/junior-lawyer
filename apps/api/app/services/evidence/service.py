@@ -18,11 +18,13 @@ from app.models.document_page import DocumentPage
 from app.models.evidence import (
     BundleStatus, EvidenceBundle, EvidenceBundleItem, EvidenceExhibit, EvidenceGap, EvidenceIssueLink,
     EvidenceItem, EvidenceKind, EvidenceLinkType, EvidenceReviewStatus, EvidenceStrength, EvidenceWitness,
-    EvidenceWitnessLink, ExhibitStatus, GapStatus, LitigationIssue, WitnessKind, WitnessPrepQuestion,
+    EvidenceWitnessLink, ExhibitStatus, GapStatus, IssueAuthorityLink, LitigationIssue, WitnessKind,
+    WitnessPrepQuestion,
 )
 from app.models.intelligence import ContradictionStatus, FactSource, FactType, MatterContradiction, MatterFact
+from app.models.legal_corpus import Judgment, Statute, StatuteSection
 from app.models.security import MatterAccessLevel
-from app.schemas.evidence import BundleCreate, EvidenceItemUpdate, ExhibitCreate, ExhibitUpdate, IssueCreate, IssueLinkCreate, PrepQuestionCreate, WitnessCreate, WitnessLinkCreate
+from app.schemas.evidence import BundleCreate, EvidenceItemUpdate, ExhibitCreate, ExhibitUpdate, IssueAuthorityCreate, IssueCreate, IssueLinkCreate, PrepQuestionCreate, WitnessCreate, WitnessLinkCreate
 from app.services.documents.storage import resolve_storage_key
 from app.services.evidence.classifier import classify_evidence, discover_witness_names, infer_issue_codes
 from app.services.security.context import ActorContext
@@ -198,6 +200,69 @@ async def list_links(db, actor, matter_id):
     return list((await db.scalars(select(EvidenceIssueLink).where(EvidenceIssueLink.matter_id == matter_id))).all())
 
 
+async def list_issue_authorities(db, actor, issue_id):
+    issue = await db.get(LitigationIssue, issue_id)
+    if not issue:
+        raise HTTPException(404, "Issue not found")
+    await _access(db, actor, issue.matter_id)
+    return list((await db.scalars(
+        select(IssueAuthorityLink).where(IssueAuthorityLink.issue_id == issue_id).order_by(IssueAuthorityLink.created_at)
+    )).all())
+
+
+async def add_issue_authority(db, actor, issue_id, payload: IssueAuthorityCreate):
+    issue = await db.get(LitigationIssue, issue_id)
+    if not issue:
+        raise HTTPException(404, "Issue not found")
+    await _access(db, actor, issue.matter_id, MatterAccessLevel.WORK)
+    if payload.statute_section_id and payload.judgment_id:
+        raise HTTPException(400, "Link to either a statute section or a judgment, not both")
+    citation = payload.citation
+    if payload.statute_section_id:
+        section = await db.get(StatuteSection, payload.statute_section_id)
+        if not section:
+            raise HTTPException(404, "Statute section not found")
+        statute = await db.get(Statute, section.statute_id)
+        if citation is None:
+            citation = (
+                f"{statute.short_title or statute.title_en} — s. {section.section_number}"
+                if statute is not None
+                else f"s. {section.section_number}"
+            )
+    elif payload.judgment_id:
+        judgment = await db.get(Judgment, payload.judgment_id)
+        if not judgment:
+            raise HTTPException(404, "Judgment not found")
+        citation = citation or judgment.neutral_citation or judgment.case_title
+    row = IssueAuthorityLink(
+        issue_id=issue.id,
+        authority_type=payload.authority_type,
+        statute_section_id=payload.statute_section_id,
+        judgment_id=payload.judgment_id,
+        citation=citation,
+        proposition=payload.proposition,
+        source_url=payload.source_url,
+        verified=payload.verified,
+        created_by_membership_id=actor.membership_id,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def remove_issue_authority(db, actor, authority_id):
+    row = await db.get(IssueAuthorityLink, authority_id)
+    if not row:
+        raise HTTPException(404, "Issue authority not found")
+    issue = await db.get(LitigationIssue, row.issue_id)
+    if not issue:
+        raise HTTPException(404, "Issue not found")
+    await _access(db, actor, issue.matter_id, MatterAccessLevel.WORK)
+    await db.delete(row)
+    await db.commit()
+
+
 async def list_witnesses(db, actor, matter_id):
     await _access(db, actor, matter_id)
     return list((await db.scalars(select(EvidenceWitness).where(EvidenceWitness.matter_id == matter_id).order_by(EvidenceWitness.name))).all())
@@ -266,6 +331,11 @@ async def graph(db: AsyncSession, actor: ActorContext, matter_id: UUID) -> dict:
     for w in witnesses: nodes.append({"id":f"witness:{w.id}","type":"witness","label":w.name,"metadata":{"kind":w.kind.value,"side":w.side}})
     for l in issue_links: edges.append({"source":f"evidence:{l.evidence_item_id}","target":f"issue:{l.issue_id}","type":l.link_type.value,"metadata":{"confidence":l.confidence}})
     for l in witness_links: edges.append({"source":f"witness:{l.witness_id}","target":f"evidence:{l.evidence_item_id}","type":l.relationship,"metadata":{"confidence":l.confidence}})
+    authorities=list((await db.scalars(select(IssueAuthorityLink).where(IssueAuthorityLink.issue_id.in_([i.id for i in issues])))).all()) if issues else []
+    for a in authorities:
+        label=a.citation or a.authority_type.value
+        nodes.append({"id":f"authority:{a.id}","type":"authority","label":label,"metadata":{"authority_type":a.authority_type.value,"verified":a.verified}})
+        edges.append({"source":f"issue:{a.issue_id}","target":f"authority:{a.id}","type":"governed_by","metadata":{"verified":a.verified}})
     money_facts=list((await db.scalars(select(MatterFact).where(MatterFact.matter_id==matter_id, MatterFact.fact_type==FactType.MONEY))).all())
     item_by_document={item.document_id:item for item in items if item.document_id}
     for fact in money_facts:

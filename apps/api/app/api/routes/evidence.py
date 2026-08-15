@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.schemas.evidence import (
     BundleCreate, BundleRead, EvidenceDashboard, EvidenceGraphRead, EvidenceItemRead, EvidenceItemUpdate,
-    ExhibitCreate, ExhibitRead, ExhibitUpdate, GapRead, GapUpdate, IssueCreate, IssueLinkCreate, IssueLinkRead,
-    IssueRead, IssueStandingRead, PrepQuestionCreate, PrepQuestionRead, WitnessCreate, WitnessLinkCreate,
-    WitnessLinkRead, WitnessRead,
+    ExhibitCreate, ExhibitRead, ExhibitUpdate, GapRead, GapUpdate, IssueAuthorityCreate, IssueAuthorityRead,
+    IssueCreate, IssueLinkCreate, IssueLinkRead, IssueRead, IssueStandingRead, PrepQuestionCreate,
+    PrepQuestionRead, WitnessCreate, WitnessLinkCreate, WitnessLinkRead, WitnessRead,
 )
 from app.services.evidence import service
 from app.services.evidence import standing as standing_service
@@ -46,6 +46,19 @@ async def create_issue(matter_id:UUID,payload:IssueCreate,actor:ActorContext=Dep
 @router.get("/matters/{matter_id}/issue-links",response_model=list[IssueLinkRead])
 async def issue_links(matter_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
     return [IssueLinkRead.model_validate(r) for r in await service.list_links(db,actor,matter_id)]
+
+@router.get("/issues/{issue_id}/authorities",response_model=list[IssueAuthorityRead])
+async def issue_authorities(issue_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
+    """The authorities tied to one issue — the issue -> statute/judgment edge."""
+    return [IssueAuthorityRead.model_validate(r) for r in await service.list_issue_authorities(db,actor,issue_id)]
+
+@router.post("/issues/{issue_id}/authorities",response_model=IssueAuthorityRead,status_code=201)
+async def add_issue_authority(issue_id:UUID,payload:IssueAuthorityCreate,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
+    return IssueAuthorityRead.model_validate(await service.add_issue_authority(db,actor,issue_id,payload))
+
+@router.delete("/authorities/{authority_id}",status_code=204)
+async def remove_issue_authority(authority_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
+    await service.remove_issue_authority(db,actor,authority_id)
 
 @router.post("/items/{item_id}/issues",response_model=IssueLinkRead,status_code=201)
 async def link_issue(item_id:UUID,payload:IssueLinkCreate,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
