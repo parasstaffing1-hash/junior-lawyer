@@ -54,6 +54,10 @@ export interface AIProviderStatusRead {
   local_model: string | null;
   remote_enabled: boolean;
   remote_model: string | null;
+  groq_enabled: boolean;
+  groq_model?: string | null;
+  openrouter_enabled: boolean;
+  openrouter_model?: string | null;
   remote_calls_require_explicit_opt_in: boolean;
   secrets_persisted: boolean;
 }
@@ -266,6 +270,7 @@ export interface AgentRunCreate {
   matter_id: string;
   recipe: AgentRecipe;
   output_language: string;
+  allow_remote: boolean;
 }
 
 export interface AgentRunDetail {
@@ -5594,6 +5599,15 @@ export interface OutboundWebhookRequest {
   idempotency_key?: string | null;
 }
 
+export interface PackSuggestionRead {
+  pack_id: string;
+  code: string;
+  name_en: string;
+  proceeding_type: string;
+  matched_terms: string[];
+  score: number;
+}
+
 export type PageSize = "a4" | "letter";
 
 export type PaginationMode = "none" | "auto" | "provided";
@@ -6070,6 +6084,7 @@ export interface ProcedurePackCreate {
   source_url?: string | null;
   source_citation?: string | null;
   verified: boolean;
+  match_terms?: string[];
   metadata_json?: Record<string, unknown>;
   steps?: ProcedureStepInput[];
   deadline_rules?: DeadlineRuleInput[];
@@ -6092,6 +6107,7 @@ export interface ProcedurePackRead {
   source_url: string | null;
   source_citation: string | null;
   verified: boolean;
+  match_terms_json?: unknown[];
   metadata_json: Record<string, unknown>;
   steps?: ProcedureStepRead[];
   deadline_rules?: DeadlineRuleRead[];

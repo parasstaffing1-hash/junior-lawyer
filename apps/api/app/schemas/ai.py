@@ -172,6 +172,10 @@ class AIProviderStatusRead(BaseModel):
     local_model: str | None
     remote_enabled: bool
     remote_model: str | None
+    groq_enabled: bool = False
+    groq_model: str | None = None
+    openrouter_enabled: bool = False
+    openrouter_model: str | None = None
     remote_calls_require_explicit_opt_in: bool = True
     secrets_persisted: bool = False
 

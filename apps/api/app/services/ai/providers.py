@@ -173,7 +173,13 @@ class OpenAICompatibleProvider:
             body_payload["tools"] = tools
             body_payload["tool_choice"] = "auto"
         body = json.dumps(body_payload).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
+        # A browser-shaped User-Agent: Groq (and other Cloudflare-fronted
+        # providers) rejects the default `Python-urllib/3.x` signature with a
+        # 403 even for valid keys.
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "junior-lawyer/0.29 (legal workspace; OpenAI-compatible)",
+        }
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         request = urllib.request.Request(
@@ -373,6 +379,36 @@ class ProviderRegistry:
                 api_key=settings.ai_remote_api_key,
                 timeout_seconds=settings.ai_request_timeout_seconds,
                 fallback_api_keys=settings.ai_remote_fallback_api_keys,
+            )
+        if (
+            settings.ai_enabled
+            and settings.ai_groq_enabled
+            and settings.ai_groq_base_url
+            and settings.ai_groq_model
+            and settings.ai_groq_api_key
+        ):
+            providers["groq"] = OpenAICompatibleProvider(
+                key="groq",
+                base_url=settings.ai_groq_base_url,
+                model_name=settings.ai_groq_model,
+                api_key=settings.ai_groq_api_key,
+                timeout_seconds=settings.ai_request_timeout_seconds,
+                fallback_api_keys=tuple(part.strip() for part in (settings.ai_groq_api_key_fallbacks or "").split(",") if part.strip()),
+            )
+        if (
+            settings.ai_enabled
+            and settings.ai_openrouter_enabled
+            and settings.ai_openrouter_base_url
+            and settings.ai_openrouter_model
+            and settings.ai_openrouter_api_key
+        ):
+            providers["openrouter"] = OpenAICompatibleProvider(
+                key="openrouter",
+                base_url=settings.ai_openrouter_base_url,
+                model_name=settings.ai_openrouter_model,
+                api_key=settings.ai_openrouter_api_key,
+                timeout_seconds=settings.ai_request_timeout_seconds,
+                fallback_api_keys=tuple(part.strip() for part in (settings.ai_openrouter_api_key_fallbacks or "").split(",") if part.strip()),
             )
         return cls(providers)
 

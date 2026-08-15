@@ -72,6 +72,18 @@ class Settings(BaseSettings):
     # request is recorded.
     ai_remote_api_key_fallbacks: str | None = None
     ai_remote_model: str | None = None
+    # Additional OpenAI-compatible remote providers. The router treats them as
+    # a priority-ordered pool: whichever is enabled and keyed comes first wins.
+    ai_groq_enabled: bool = False
+    ai_groq_base_url: str = "https://api.groq.com/openai/v1"
+    ai_groq_api_key: str | None = None
+    ai_groq_api_key_fallbacks: str | None = None
+    ai_groq_model: str | None = None
+    ai_openrouter_enabled: bool = False
+    ai_openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    ai_openrouter_api_key: str | None = None
+    ai_openrouter_api_key_fallbacks: str | None = None
+    ai_openrouter_model: str | None = None
     # Batch 33 · WhatsApp reminders via the Meta Cloud API. Outside a 24-hour
     # customer-service window Meta permits only a pre-approved template, and a
     # nightly digest is always outside it — so the template name is required,
@@ -129,6 +141,21 @@ class Settings(BaseSettings):
         """Spare remote credentials, parsed from the comma-separated setting."""
         raw = self.ai_remote_api_key_fallbacks or ""
         return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+    @property
+    def ai_remote_options(self) -> tuple[tuple[str, str], ...]:
+        """Enabled remote providers as (provider_key, model_name) in priority
+        order: the original `remote` endpoint first, then Groq, then OpenRouter.
+        A provider counts only when it has a key — an enabled-but-keyless
+        provider would route every run into a blocked state."""
+        options: list[tuple[str, str]] = []
+        if self.ai_remote_enabled and self.ai_remote_base_url and self.ai_remote_model and self.ai_remote_api_key:
+            options.append(("remote", self.ai_remote_model))
+        if self.ai_groq_enabled and self.ai_groq_base_url and self.ai_groq_model and self.ai_groq_api_key:
+            options.append(("groq", self.ai_groq_model))
+        if self.ai_openrouter_enabled and self.ai_openrouter_base_url and self.ai_openrouter_model and self.ai_openrouter_api_key:
+            options.append(("openrouter", self.ai_openrouter_model))
+        return tuple(options)
 
     @field_validator("frontend_origins", mode="before")
     @classmethod

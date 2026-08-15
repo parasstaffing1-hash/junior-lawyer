@@ -60,6 +60,68 @@ def test_the_registry_exposes_the_calculation_engines() -> None:
     assert get_tool("no_such_tool") is None
 
 
+def test_provider_registry_registers_all_configured_remotes() -> None:
+    from app.core.config import Settings
+
+    settings = Settings(
+        ai_enabled=True,
+        ai_groq_enabled=True,
+        ai_groq_api_key="gsk-test",
+        ai_groq_model="openai/gpt-oss-120b",
+        ai_openrouter_enabled=True,
+        ai_openrouter_api_key="sk-or-test",
+        ai_openrouter_model="qwen/qwen3.8-27b",
+        _env_file=None,
+    )
+    registry = ProviderRegistry.from_settings(settings)
+    assert set(registry.providers) == {"groq", "openrouter"}
+    assert registry.get("groq").model_name == "openai/gpt-oss-120b"
+    assert registry.get("openrouter").model_name == "qwen/qwen3.8-27b"
+
+
+def test_router_prefers_remote_then_groq_then_openrouter() -> None:
+    from app.core.config import Settings
+    from app.models.ai import AIRouteTier, AITaskType
+    from app.services.ai.router import route_task
+
+    full = Settings(
+        ai_enabled=True,
+        ai_remote_enabled=True,
+        ai_remote_base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        ai_remote_api_key="g-key",
+        ai_remote_model="gemini-x",
+        ai_groq_enabled=True,
+        ai_groq_api_key="gsk-test",
+        ai_groq_model="gpt-oss",
+        ai_openrouter_enabled=True,
+        ai_openrouter_api_key="sk-or-test",
+        ai_openrouter_model="qwen-x",
+        _env_file=None,
+    )
+    decision = route_task(AITaskType.RESEARCH_SYNTHESIS, settings=full, allow_remote=True)
+    assert decision.tier is AIRouteTier.STRONG
+    assert decision.provider_key == "remote"
+    assert decision.model_name == "gemini-x"
+
+    no_gemini = Settings(
+        ai_enabled=True,
+        ai_groq_enabled=True,
+        ai_groq_api_key="gsk-test",
+        ai_groq_model="gpt-oss",
+        ai_openrouter_enabled=True,
+        ai_openrouter_api_key="sk-or-test",
+        ai_openrouter_model="qwen-x",
+        _env_file=None,
+    )
+    decision = route_task(AITaskType.RESEARCH_SYNTHESIS, settings=no_gemini, allow_remote=True)
+    assert decision.provider_key == "groq"
+    assert decision.model_name == "gpt-oss"
+
+    keyless = Settings(ai_enabled=True, _env_file=None)
+    decision = route_task(AITaskType.RESEARCH_SYNTHESIS, settings=keyless, allow_remote=True)
+    assert decision.tier is AIRouteTier.BLOCKED
+
+
 def test_resolving_unknown_tool_names_is_a_coding_error() -> None:
     with pytest.raises(ValueError):
         resolve_tools(("limitation_period", "nope"))

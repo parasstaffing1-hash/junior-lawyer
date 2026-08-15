@@ -52,6 +52,10 @@ async def provider_status() -> dict:
         "local_model": settings.ai_local_model if settings.ai_local_enabled else None,
         "remote_enabled": bool(settings.ai_enabled and settings.ai_remote_enabled and settings.ai_remote_api_key),
         "remote_model": settings.ai_remote_model if settings.ai_remote_enabled else None,
+        "groq_enabled": bool(settings.ai_enabled and settings.ai_groq_enabled and settings.ai_groq_api_key),
+        "groq_model": settings.ai_groq_model if settings.ai_groq_enabled else None,
+        "openrouter_enabled": bool(settings.ai_enabled and settings.ai_openrouter_enabled and settings.ai_openrouter_api_key),
+        "openrouter_model": settings.ai_openrouter_model if settings.ai_openrouter_enabled else None,
         "remote_calls_require_explicit_opt_in": True,
         "secrets_persisted": False,
     }
