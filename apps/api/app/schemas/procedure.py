@@ -65,6 +65,9 @@ class ProcedurePackCreate(BaseModel):
     source_url: str | None = Field(default=None, max_length=1000)
     source_citation: str | None = Field(default=None, max_length=500)
     verified: bool = False
+    #: Casefolded terms that identify when this pack applies (Judicex
+    #: workflow-pack pattern).
+    match_terms: list[str] = Field(default_factory=list)
     metadata_json: dict[str, Any] = Field(default_factory=dict)
     steps: list[ProcedureStepInput] = Field(default_factory=list)
     deadline_rules: list[DeadlineRuleInput] = Field(default_factory=list)
@@ -122,10 +125,23 @@ class ProcedurePackRead(BaseModel):
     source_url: str | None
     source_citation: str | None
     verified: bool
+    match_terms_json: list = Field(default_factory=list)
     metadata_json: dict[str, Any]
     steps: list[ProcedureStepRead] = Field(default_factory=list)
     deadline_rules: list[DeadlineRuleRead] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
+
+
+class PackSuggestionRead(BaseModel):
+    """One procedure pack ranked for a matter by how many of its match terms
+    appear in the recorded facts and matter title."""
+
+    pack_id: UUID
+    code: str
+    name_en: str
+    proceeding_type: str
+    matched_terms: list[str]
+    score: int
 
 
 class AttachProcedureRequest(BaseModel):

@@ -33,6 +33,7 @@ from app.schemas.procedure import (
     HearingUpdate,
     MatterDeadlineCreate,
     MatterProcedureRead,
+    PackSuggestionRead,
     ProcedurePackCreate,
     ProcedurePackRead,
     ProcedureStats,
@@ -68,6 +69,17 @@ async def seed_packs(db: AsyncSession = Depends(get_db)) -> dict[str, int]:
 @router.get("/packs", response_model=list[ProcedurePackRead])
 async def list_packs(db: AsyncSession = Depends(get_db)) -> list[ProcedurePackRead]:
     return [ProcedurePackRead.model_validate(item) for item in await service.list_packs(db)]
+
+
+@router.get("/packs/suggest", response_model=list[PackSuggestionRead])
+async def suggest_packs(
+    matter_id: UUID,
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+) -> list[PackSuggestionRead]:
+    """Ranks procedure packs for a matter by their match terms against the
+    recorded facts and matter title (Judicex workflow-pack pattern)."""
+    return [PackSuggestionRead(**item) for item in await service.suggest_packs(db, matter_id)]
 
 
 @router.post("/packs", response_model=ProcedurePackRead, status_code=status.HTTP_201_CREATED)

@@ -110,7 +110,7 @@ async def create_pack(db: AsyncSession, payload: ProcedurePackCreate) -> Procedu
         status=payload.status, effective_from=payload.effective_from, effective_to=payload.effective_to,
         source_name=payload.source_name, source_url=payload.source_url,
         source_citation=payload.source_citation, verified=payload.verified,
-        metadata_json=payload.metadata_json,
+        match_terms_json=payload.match_terms, metadata_json=payload.metadata_json,
     )
     db.add(pack)
     await db.flush()
@@ -132,8 +132,9 @@ async def seed_builtin_packs(db: AsyncSession) -> int:
             code=code, name_en=definition["name_en"], name_hi=definition["name_hi"],
             jurisdiction=definition["jurisdiction"], proceeding_type=definition["proceeding_type"],
             court_level=definition["court_level"], description=definition["description"], version=1,
-            status=ProcedurePackStatus.DRAFT, source_name=definition["source_name"],
+            status=ProcedurePackStatus.ACTIVE, source_name=definition["source_name"],
             source_citation=definition["source_citation"], verified=definition["verified"],
+            match_terms_json=definition.get("match_terms", []),
             metadata_json={"builtin": True, "legal_deadlines_included": False},
         )
         db.add(pack)
@@ -151,6 +152,38 @@ async def seed_builtin_packs(db: AsyncSession) -> int:
 
 async def list_packs(db: AsyncSession) -> list[ProcedurePack]:
     return list((await db.scalars(select(ProcedurePack).options(*_pack_options()).order_by(ProcedurePack.name_en, ProcedurePack.version.desc()))).unique().all())
+
+
+async def suggest_packs(db: AsyncSession, matter_id: UUID) -> list[dict]:
+    """Ranks procedure packs for a matter by how many of their match terms
+    appear in the recorded facts and the matter title (the Judicex
+    workflow-pack pattern). Packs with no match at all are omitted, so a
+    matter with no recorded facts surfaces nothing instead of everything.
+    """
+    matter = await db.get(Matter, matter_id)
+    if not matter:
+        raise HTTPException(status_code=404, detail="Matter not found")
+    await _require_matter_access(db, matter_id, required=MatterAccessLevel.VIEW)
+    facts = list((await db.scalars(select(MatterFact).where(MatterFact.matter_id == matter_id))).all())
+    haystack = " ".join(
+        [matter.title, matter.description or ""]
+        + [f"{fact.category} {fact.label} {fact.value_text}" for fact in facts]
+    ).casefold()
+    packs = list((await db.scalars(select(ProcedurePack).where(ProcedurePack.status == ProcedurePackStatus.ACTIVE))).all())
+    suggestions: list[dict] = []
+    for pack in packs:
+        terms = [term for term in (pack.match_terms_json or []) if str(term).casefold() in haystack]
+        if terms:
+            suggestions.append({
+                "pack_id": pack.id,
+                "code": pack.code,
+                "name_en": pack.name_en,
+                "proceeding_type": pack.proceeding_type,
+                "matched_terms": [str(term) for term in terms],
+                "score": len(terms),
+            })
+    suggestions.sort(key=lambda item: (-item["score"], item["code"]))
+    return suggestions
 
 
 async def get_pack(db: AsyncSession, pack_id: UUID) -> ProcedurePack:

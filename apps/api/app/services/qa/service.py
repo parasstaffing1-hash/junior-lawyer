@@ -4,6 +4,7 @@ import hashlib
 import json
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -219,6 +220,218 @@ DEFAULT_CASES: list[dict] = [
         "expected_json": {"required_keys": ["health_score", "findings", "clauses"]},
     },
 ]
+
+
+NATIVE_SLICE_PATH = Path(__file__).resolve().parents[2] / "data" / "benchmarks" / "native_qa_slice.json"
+
+
+def _load_native_benchmark_cases() -> list[dict]:
+    """Native-Indian benchmark cases from the bundled BNS/BNSS/BSA QA slice
+    (Apache-2.0, see app/data/benchmarks/PROVENANCE.md). The slice is built by
+    scripts/fetch_benchmark_data.py; every bundled row was verified to ground
+    to its own section before it was allowed in, so the must-pass test measures
+    the engines, not the dataset's noise."""
+    if not NATIVE_SLICE_PATH.exists():
+        return []
+    payload = json.loads(NATIVE_SLICE_PATH.read_text(encoding="utf-8"))
+    cases: list[dict] = []
+    for index, row in enumerate(payload.get("rows", [])):
+        act_prefix = row["act"].split()[0].lower()
+        cases.append(
+            {
+                "case_key": f"bench.native.{act_prefix}.grounding.{index}",
+                "title": f"{row['act']} s.{row['section_number']} answer stays grounded: {row['section_title']}",
+                "category": "citation",
+                "evaluator": "statute_grounding",
+                "critical": True,
+                "input_json": {"answer": row["answer"]},
+                "expected_json": {"section_number": row["section_number"], "act": row["act"]},
+                "tags_json": ["benchmark", "native", act_prefix, "grounding"],
+                "source_note": f"Native Indian QA ({payload['dataset']}, {payload['license']}); the answer must cite its own section.",
+            }
+        )
+    for index, ref in enumerate(payload.get("reference_cases", [])):
+        act_prefix = ref["act"].split()[0].lower()
+        cases.append(
+            {
+                "case_key": f"bench.native.{act_prefix}.reference.{index}",
+                "title": f"Statute reference resolves from native question: {ref['question'][:90]}",
+                "category": "citation",
+                "evaluator": "language_normalization",
+                "critical": False,
+                "input_json": {"text": ref["question"]},
+                "expected_json": {"references": [ref["section"]]},
+                "tags_json": ["benchmark", "native", act_prefix, "reference-extraction"],
+                "source_note": f"Native Indian QA ({payload['dataset']}, {payload['license']}); canonical reference must resolve.",
+            }
+        )
+    return cases
+
+
+BENCHMARK_CASES: list[dict] = [
+    # Task families from LegalBench and Harvey BigLaw Bench, adapted to Indian
+    # law and expressed against the deterministic evaluators we already have.
+    # Plus the native-Indian slice (BNS/BNSS/BSA) appended below.
+    {
+        "case_key": "bench.deadline.section138_complaint_window",
+        "title": "Section 138 complaint window is counted deterministically",
+        "category": "deadline",
+        "evaluator": "deadline_calculator",
+        "critical": True,
+        "input_json": {"trigger_date": "2026-08-01", "offset_days": 30, "day_basis": "calendar", "count_from_next_day": True, "adjustment": "none"},
+        "expected_json": {"due_date": "2026-08-31"},
+        "tags_json": ["benchmark", "ni-act", "filing"],
+        "source_note": "Task family: LegalBench statutory reasoning / BigLaw litigation filing analysis; arithmetic only, no substantive rule.",
+    },
+    {
+        "case_key": "bench.deadline.business_weekend",
+        "title": "Business-day deadline rolls a Saturday due date forward",
+        "category": "deadline",
+        "evaluator": "deadline_calculator",
+        "input_json": {"trigger_date": "2026-08-08", "offset_days": 0, "day_basis": "calendar", "count_from_next_day": False, "adjustment": "next_working_day"},
+        "expected_json": {"due_date": "2026-08-10"},
+        "tags_json": ["benchmark", "procedure"],
+        "source_note": "Task family: BigLaw Bench workflow/deadline handling; arithmetic fixture.",
+    },
+    {
+        "case_key": "bench.citation.insc_stable",
+        "title": "INSC neutral citation parses under benchmark load",
+        "category": "citation",
+        "evaluator": "citation_parser",
+        "critical": True,
+        "input_json": {"text": "Relying on 2025 INSC 402 and 2024 INSC 321."},
+        "expected_json": {"citations": ["2025 INSC 402", "2024 INSC 321"], "reject_extra": True},
+        "tags_json": ["benchmark", "citation", "supreme-court"],
+        "source_note": "Task family: LegalBench citation verification; Indian neutral citations.",
+    },
+    {
+        "case_key": "bench.case_retrieval.negligence_top3",
+        "title": "Binding negligence authority ranks inside the top three",
+        "category": "search",
+        "evaluator": "rank_at_k",
+        "input_json": {"ranked_ids": ["negligence-benchmark", "other-1", "other-2", "other-3"]},
+        "expected_json": {"relevant_ids": ["negligence-benchmark"], "k": 3, "min_recall": 1.0},
+        "tags_json": ["benchmark", "retrieval"],
+        "source_note": "Task family: LegalBench case retrieval / BigLaw research; ranking fixture.",
+    },
+    {
+        "case_key": "bench.language.hindi_act_reference",
+        "title": "Hindi act reference normalizes under benchmark load",
+        "category": "language",
+        "evaluator": "language_normalization",
+        "input_json": {"text": "उपभोक्ता संरक्षण अधिनियम की धारा 2 के अंतर्गत"},
+        "expected_json": {"references": ["section:2"], "normalized_contains": ["section 2"]},
+        "tags_json": ["benchmark", "hindi"],
+        "source_note": "Task family: LegalBench statutory interpretation; Hindi legal reference.",
+    },
+    {
+        "case_key": "bench.drafting.provenance",
+        "title": "Drafted submissions keep every substantive claim sourced",
+        "category": "drafting",
+        "evaluator": "provenance_complete",
+        "critical": True,
+        "input_json": {"claims": [{"text": "The cheque was presented and dishonoured", "source_ids": ["S1"]}, {"text": "Notice was served on 12 August", "source_ids": ["S2"]}]},
+        "expected_json": {"min_coverage": 1.0},
+        "tags_json": ["benchmark", "drafting"],
+        "source_note": "Task family: BigLaw Bench drafting; provenance coverage fixture.",
+    },
+    {
+        "case_key": "bench.evidence.classify_bank_memo",
+        "title": "Bank return memo classifies as financial evidence",
+        "category": "evidence",
+        "evaluator": "evidence_classifier",
+        "input_json": {"filename": "return_memo.pdf", "text": "Cheque returned unpaid with bank memorandum of dishonour"},
+        "expected_json": {"kind": "financial"},
+        "tags_json": ["benchmark", "evidence"],
+        "source_note": "Task family: LegalBench evidence/reasoning; classification fixture.",
+    },
+    {
+        "case_key": "bench.contract.due_diligence_shape",
+        "title": "Due-diligence output retains required deterministic fields",
+        "category": "contract",
+        "evaluator": "json_contract",
+        "input_json": {"actual": {"health_score": 90, "findings": [], "clauses": [], "risk_profile": "balanced"}},
+        "expected_json": {"required_keys": ["health_score", "findings", "clauses"]},
+        "tags_json": ["benchmark", "contract", "due-diligence"],
+        "source_note": "Task family: BigLaw Bench due diligence; output-shape fixture.",
+    },
+    {
+        "case_key": "bench.security.privilege_no_leak",
+        "title": "Privileged identifiers never appear in permitted output",
+        "category": "security",
+        "evaluator": "forbidden_absent",
+        "critical": True,
+        "input_json": {"actual": "Permitted matter ABC; public judgment cited."},
+        "expected_json": {"values": ["Privileged Board Minutes", "Restricted Acquisition XYZ"]},
+        "tags_json": ["benchmark", "security", "privilege"],
+        "source_note": "Task family: BigLaw Bench privilege/risk; leakage fixture.",
+    },
+    {
+        "case_key": "bench.remedy.injunction_order_deadline",
+        "title": "Injunction remedy deadline derives from the latest order",
+        "category": "remedy",
+        "evaluator": "remedy_rule",
+        "input_json": {
+            "as_of_date": "2026-08-08",
+            "context": {"case_stage": "Interim application", "status": "Adjourned", "court_level": "District Court", "orders": [{"order_date": "2026-08-02", "order_type": "interim order"}], "judgments": [], "acts": []},
+            "rule": {"case_stage_patterns_json": ["interim"], "requires_latest_order": True, "maintainability_json": {"requirements": [{"field": "latest_order", "operator": "exists"}]}, "limitation_json": {"days": 14, "trigger": "latest_order_date", "day_basis": "calendar", "count_from_next_day": True, "requires_lawyer_review": True}, "priority": 70},
+        },
+        "expected_json": {"matched": True, "status": "possible", "due_date": "2026-08-16"},
+        "tags_json": ["benchmark", "remedy"],
+        "source_note": "Task family: BigLaw Bench litigation workflow; arithmetic fixture only.",
+    },
+    {
+        "case_key": "bench.cnr.exact",
+        "title": "CNR lookup stays exact under benchmark load",
+        "category": "case_lookup",
+        "evaluator": "case_query_parser",
+        "critical": True,
+        "input_json": {"query": "DLND010045672024"},
+        "expected_json": {"parsed": {"kind": "cnr", "cnr": "DLND010045672024"}},
+        "tags_json": ["benchmark", "case-lookup"],
+        "source_note": "Task family: LegalBench case retrieval; CNR parsing fixture.",
+    },
+    {
+        "case_key": "bench.ocr.golden_hindi",
+        "title": "Captured Hindi golden text meets token-recall floor",
+        "category": "ocr",
+        "evaluator": "ocr_text_quality",
+        "input_json": {"ocr_text": "प्रतिवादी ने चेक जारी किया जो अस्वीकृत हो गया"},
+        "expected_json": {"text": "प्रतिवादी ने चेक जारी किया जो अस्वीकृत हो गया", "min_token_recall": 0.95},
+        "tags_json": ["benchmark", "ocr", "hindi"],
+        "source_note": "Task family: LegalBench OCR/document understanding; representative golden text.",
+    },
+] + _load_native_benchmark_cases()
+
+
+async def seed_benchmark_suite(db: AsyncSession, actor: ActorContext) -> EvaluationSuite:
+    """Seeds the Junior Lawyer Bench: task families from LegalBench and Harvey
+    BigLaw Bench adapted to Indian law, plus native-Indian cases from the
+    bundled BNS/BNSS/BSA QA slice, runnable against our deterministic
+    evaluators today."""
+    _manager(actor)
+    existing = await db.scalar(select(EvaluationSuite).where(EvaluationSuite.organization_id == actor.organization_id, EvaluationSuite.suite_key == "junior-lawyer-bench"))
+    if existing:
+        return existing
+    suite = EvaluationSuite(
+        organization_id=actor.organization_id,
+        suite_key="junior-lawyer-bench",
+        name="Junior Lawyer Bench (open-source task families + native Indian QA)",
+        description="Task families from LegalBench and Harvey BigLaw Bench adapted to Indian law, plus native-Indian BNS/BNSS/BSA grounding and reference cases, runnable against the deterministic evaluators today.",
+        version=1,
+        enabled=True,
+        default_gate=False,
+        tags_json=["benchmark", "legalbench", "biglaw-bench", "native-india", "bilingual"],
+        metadata_json={"seeded_by": "open-source-integration", "native_slice": str(NATIVE_SLICE_PATH.name)},
+    )
+    db.add(suite)
+    await db.flush()
+    for payload in BENCHMARK_CASES:
+        source_hash = canonical_hash({"input": payload.get("input_json", {}), "expected": payload.get("expected_json", {})})
+        db.add(EvaluationCase(suite_id=suite.id, source_hash=source_hash, **payload))
+    await db.commit()
+    await db.refresh(suite)
+    return suite
 
 
 async def seed_default_suite(db: AsyncSession, actor: ActorContext) -> EvaluationSuite:

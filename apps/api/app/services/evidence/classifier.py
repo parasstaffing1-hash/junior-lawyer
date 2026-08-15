@@ -18,7 +18,7 @@ RULES: dict[EvidenceKind, tuple[str, ...]] = {
     EvidenceKind.COURT_FILING: ("petition", "plaint", "written statement", "affidavit", "application", "याचिका", "शपथपत्र", "प्रार्थना पत्र"),
     EvidenceKind.CONTRACT: ("agreement", "contract", "memorandum of understanding", "nda", "समझौता", "अनुबंध"),
     EvidenceKind.CORRESPONDENCE: ("email", "letter", "notice", "reply", "whatsapp", "ईमेल", "पत्र", "नोटिस", "उत्तर"),
-    EvidenceKind.FINANCIAL: ("invoice", "bank statement", "payment", "receipt", "ledger", "₹", "inr", "भुगतान", "रसीद", "बैंक"),
+    EvidenceKind.FINANCIAL: ("invoice", "bank statement", "bank", "cheque", "check", "payment", "receipt", "ledger", "dishonour", "return memo", "₹", "inr", "भुगतान", "रसीद", "बैंक", "चेक"),
     EvidenceKind.IDENTITY: ("aadhaar", "pan card", "passport", "identity", "पहचान", "आधार", "पासपोर्ट"),
     EvidenceKind.PROPERTY: ("sale deed", "gift deed", "lease deed", "property", "खसरा", "खतौनी", "विलेख", "संपत्ति"),
     EvidenceKind.WITNESS_STATEMENT: ("witness statement", "deposition", "cross examination", "pw-", "dw-", "गवाह", "बयान", "जिरह"),

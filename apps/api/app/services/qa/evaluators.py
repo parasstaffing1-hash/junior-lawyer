@@ -156,6 +156,27 @@ def evaluate_probe(evaluator: str, input_json: dict, expected_json: dict) -> Eva
         passed = result["due_date"] == expected_due
         return _finish(started, passed, 1.0 if passed else 0.0, result, {"expected_due_date": expected_due})
 
+    if evaluator == "statute_grounding":
+        """A generated answer must cite the exact statute section it is grounded
+        in (the BNS/BNSS/BSA dataset's ``[Source: Section N, ACT]`` tag). This is
+        the deterministic core of hallucination control: an answer whose
+        self-citation does not resolve to its own section is a groundedness
+        failure, regardless of how fluent it reads."""
+        answer = str(input_json.get("answer", ""))
+        tail = answer[-120:]
+        section_match = re.search(r"Source:\s*Section\s+([0-9]+(?:\([^)\]]+\))*)", tail, re.I)
+        act_match = re.search(r"\b(BNS|BNSS|BSA)\b", tail)
+        cited_section = re.sub(r"\s+", "", section_match.group(1)).casefold() if section_match else ""
+        cited_act = act_match.group(1) if act_match else ""
+        expected_section = re.sub(r"\s+", "", str(expected_json.get("section_number", ""))).casefold()
+        expected_act = str(expected_json.get("act", "")).upper()
+        section_ok = bool(section_match) and cited_section == expected_section
+        act_ok = bool(act_match) and cited_act in expected_act
+        passed = section_ok and act_ok
+        actual = {"cited_section": cited_section, "cited_act": cited_act}
+        details = {"expected_section": expected_section, "expected_act": expected_act}
+        return _finish(started, passed, 1.0 if passed else 0.0, actual, details)
+
     if evaluator == "evidence_classifier":
         result = classify_evidence(str(input_json.get("filename", "")), str(input_json.get("text", "")))
         expected_kind = str(expected_json.get("kind", ""))

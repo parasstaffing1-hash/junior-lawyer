@@ -42,6 +42,13 @@ async def seed(actor: ActorContext = Depends(require_actor), db: AsyncSession = 
     return EvaluationSuiteRead.model_validate(await service.seed_default_suite(db, actor))
 
 
+@router.post("/seed/benchmark", response_model=EvaluationSuiteRead)
+async def seed_benchmark(actor: ActorContext = Depends(require_actor), db: AsyncSession = Depends(get_db)):
+    """Seeds the Junior Lawyer Bench: LegalBench and Harvey BigLaw Bench task
+    families adapted to Indian law."""
+    return EvaluationSuiteRead.model_validate(await service.seed_benchmark_suite(db, actor))
+
+
 @router.get("/suites", response_model=list[EvaluationSuiteRead])
 async def suites(actor: ActorContext = Depends(require_actor), db: AsyncSession = Depends(get_db)):
     return [EvaluationSuiteRead.model_validate(row) for row in await service.list_suites(db, actor)]

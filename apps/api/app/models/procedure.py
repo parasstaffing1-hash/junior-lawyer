@@ -83,6 +83,11 @@ class ProcedurePack(Base, UUIDMixin, TimestampMixin):
     source_url: Mapped[str | None] = mapped_column(String(1000))
     source_citation: Mapped[str | None] = mapped_column(String(500))
     verified: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    #: Casefolded terms that identify when this pack applies — the Judicex
+    #: workflow-pack pattern. The matter layer scores packs against recorded
+    #: facts and titles so the right pack surfaces without the lawyer
+    #: remembering its code.
+    match_terms_json: Mapped[list] = mapped_column(JSON, default=list)
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
 
     steps = relationship("ProcedureStep", back_populates="pack", cascade="all, delete-orphan", lazy="selectin", order_by="ProcedureStep.sequence")

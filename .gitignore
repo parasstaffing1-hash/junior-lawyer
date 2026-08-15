@@ -64,3 +64,16 @@ security-baseline-report.json
 
 # Uploaded document storage (runtime data, not source)
 apps/api/data/
+
+# Regenerable raw benchmark sources (fetch script rebuilds them)
+apps/api/app/data/benchmarks/_source/
+
+# Study-only clones of permissive open-source projects (see docs/OPEN_SOURCE_AUDIT.md);
+# do NOT ever `git add -A` these into history
+vendor/
+
+# Freebuff desktop app local state (live SQLite database, not project source)
+.freebuff/
+
+# Ephemeral tool worktrees (nested git checkouts, never source)
+.claude/worktrees/
