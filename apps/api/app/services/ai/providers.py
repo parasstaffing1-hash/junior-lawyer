@@ -25,9 +25,19 @@ class _TransientProviderError(RuntimeError):
 
 
 @dataclass(slots=True)
+class ProviderToolCall:
+    """A function call the model asked for. Arguments arrive as JSON text and are
+    parsed before the handler sees them."""
+
+    id: str
+    name: str
+    arguments: dict
+
+
+@dataclass(slots=True)
 class ProviderResponse:
     content: str
-    model_name: str
+    model_name: str = "static-test-model"
     input_tokens: int | None = None
     output_tokens: int | None = None
     total_tokens: int | None = None
@@ -35,13 +45,23 @@ class ProviderResponse:
     provider_reported_cost_microunits: int | None = None
     currency: str | None = None
     metadata: dict = field(default_factory=dict)
+    #: Function calls the model requested, when tool-calling was offered. When
+    #: present, `content` may be empty: the model's turn is the tool call.
+    tool_calls: list[ProviderToolCall] | None = None
 
 
 class AIProvider(Protocol):
     key: str
     model_name: str
 
-    async def complete(self, *, system: str, user: str, max_output_tokens: int) -> ProviderResponse: ...
+    async def complete(
+        self,
+        *,
+        system: str,
+        user: str,
+        max_output_tokens: int,
+        tools: list[dict] | None = None,
+    ) -> ProviderResponse: ...
 
 
 class OpenAICompatibleProvider:
@@ -87,7 +107,14 @@ class OpenAICompatibleProvider:
     MAX_ATTEMPTS = 5
     RETRY_BACKOFF_SECONDS = 0.5
 
-    def _sync_complete(self, *, system: str, user: str, max_output_tokens: int) -> ProviderResponse:
+    def _sync_complete(
+        self,
+        *,
+        system: str,
+        user: str,
+        max_output_tokens: int,
+        tools: list[dict] | None = None,
+    ) -> ProviderResponse:
         credentials = self._credentials
         budget = min(len(credentials) + 1, self.MAX_ATTEMPTS)
         attempts: list[str] = []
@@ -98,6 +125,7 @@ class OpenAICompatibleProvider:
                     system=system,
                     user=user,
                     max_output_tokens=max_output_tokens,
+                    tools=tools,
                     api_key=credentials[index],
                     credential_index=index,
                 )
@@ -115,20 +143,23 @@ class OpenAICompatibleProvider:
         system: str,
         user: str,
         max_output_tokens: int,
+        tools: list[dict] | None,
         api_key: str | None,
         credential_index: int,
     ) -> ProviderResponse:
-        body = json.dumps(
-            {
-                "model": self.model_name,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                "temperature": 0.1,
-                "max_tokens": max_output_tokens,
-            }
-        ).encode("utf-8")
+        body_payload: dict = {
+            "model": self.model_name,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0.1,
+            "max_tokens": max_output_tokens,
+        }
+        if tools:
+            body_payload["tools"] = tools
+            body_payload["tool_choice"] = "auto"
+        body = json.dumps(body_payload).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -163,7 +194,8 @@ class OpenAICompatibleProvider:
         message = choice.get("message") or {}
         content = message.get("content")
         finish_reason = choice.get("finish_reason")
-        if not content:
+        tool_calls = _parse_tool_calls(message.get("tool_calls"))
+        if not content and not tool_calls:
             # Reasoning models spend the output budget on hidden thinking tokens
             # before emitting anything visible, so a truncated answer arrives as
             # a message with no content at all. Say that plainly instead of
@@ -182,12 +214,13 @@ class OpenAICompatibleProvider:
             )
         usage = payload.get("usage") or {}
         return ProviderResponse(
-            content=str(content).strip(),
+            content=str(content).strip() if content else "",
             model_name=str(payload.get("model") or self.model_name),
             input_tokens=_int_or_none(usage.get("prompt_tokens")),
             output_tokens=_int_or_none(usage.get("completion_tokens")),
             total_tokens=_int_or_none(usage.get("total_tokens")),
             latency_ms=latency_ms,
+            tool_calls=tool_calls,
             metadata={
                 "provider_request_id": payload.get("id"),
                 "credential_index": credential_index,
@@ -195,25 +228,56 @@ class OpenAICompatibleProvider:
             },
         )
 
-    async def complete(self, *, system: str, user: str, max_output_tokens: int) -> ProviderResponse:
+    async def complete(
+        self,
+        *,
+        system: str,
+        user: str,
+        max_output_tokens: int,
+        tools: list[dict] | None = None,
+    ) -> ProviderResponse:
         return await asyncio.to_thread(
             self._sync_complete,
             system=system,
             user=user,
             max_output_tokens=max_output_tokens,
+            tools=tools,
         )
 
 
 class StaticProvider:
-    """Deterministic provider used only by tests and local development harnesses."""
+    """Deterministic provider used only by tests and local development harnesses.
+
+    `script` (when given) is popped in order: a test can replay a tool call
+    followed by the final answer without a real model. Each popped response
+    carries the `user` text of the round that produced it so tests can assert
+    what the loop fed back.
+    """
 
     key = "static"
     model_name = "static-test-model"
 
-    def __init__(self, response: str) -> None:
-        self.response = response
+    def __init__(
+        self,
+        response: str | None = None,
+        *,
+        script: list[ProviderResponse] | None = None,
+    ) -> None:
+        self.response = response or ""
+        self.script = list(script or [])
+        self.round_user_text: list[str] = []
 
-    async def complete(self, *, system: str, user: str, max_output_tokens: int) -> ProviderResponse:
+    async def complete(
+        self,
+        *,
+        system: str,
+        user: str,
+        max_output_tokens: int,
+        tools: list[dict] | None = None,
+    ) -> ProviderResponse:
+        self.round_user_text.append(user)
+        if self.script:
+            return self.script.pop(0)
         return ProviderResponse(
             content=self.response,
             model_name=self.model_name,
@@ -222,6 +286,36 @@ class StaticProvider:
             total_tokens=max(1, (len(system) + len(user) + len(self.response)) // 4),
             latency_ms=1,
         )
+
+
+def _parse_tool_calls(raw: object) -> list[ProviderToolCall] | None:
+    """Parses the OpenAI tool_calls array. A malformed arguments blob becomes
+    an empty dict: the handler's validation is the backstop, and the loop
+    records the error instead of crashing the run."""
+    if not isinstance(raw, list):
+        return None
+    calls: list[ProviderToolCall] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function") or {}
+        arguments = {}
+        raw_arguments = function.get("arguments")
+        if isinstance(raw_arguments, str) and raw_arguments.strip():
+            try:
+                parsed = json.loads(raw_arguments)
+                if isinstance(parsed, dict):
+                    arguments = parsed
+            except json.JSONDecodeError:
+                arguments = {}
+        calls.append(
+            ProviderToolCall(
+                id=str(item.get("id") or ""),
+                name=str(function.get("name") or ""),
+                arguments=arguments,
+            )
+        )
+    return calls or None
 
 
 def _int_or_none(value: object) -> int | None:

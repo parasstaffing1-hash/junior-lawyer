@@ -50,6 +50,67 @@ class VerificationResult:
     summary: dict
 
 
+#: How much each signal pulls the composite confidence score.
+CONFIDENCE_WEIGHTS = {
+    "support": 0.40,
+    "citation": 0.30,
+    "source_integrity": 0.20,
+    "coverage": 0.10,
+}
+
+
+def confidence_score(claims: list[ClaimAudit], citations: list[CitationAudit]) -> dict:
+    """A single reliability number in [0, 1] with the breakdown behind it.
+
+    Adapted from Judicex's confidence calibration: the number is not a
+    probability of correctness — it is a transparent weighted blend of signals
+    the verification pass already produces, so a dashboard can show what is
+    dragging it down. An invalid source key floors the score: a run that cites
+    nothing real cannot be trusted regardless of how well everything else
+    reads.
+    """
+    substantive = [c for c in claims if c.substantive]
+    total = len(substantive)
+    supported = sum(1 for c in substantive if c.status is AIClaimStatus.SUPPORTED)
+    weak = sum(1 for c in substantive if c.status is AIClaimStatus.WEAK_SUPPORT)
+    uncited = sum(1 for c in substantive if c.status is AIClaimStatus.UNCITED)
+    invalid = sum(1 for c in claims if c.status is AIClaimStatus.INVALID_SOURCE)
+
+    support = (supported + 0.5 * weak) / total if total else 1.0
+    coverage = (total - uncited) / total if total else 1.0
+    source_integrity = 0.0 if invalid else 1.0
+
+    reported = [c for c in citations if c.status is not None]
+    resolved = sum(1 for c in reported if c.status is AICitationStatus.RESOLVED)
+    ambiguous = sum(1 for c in reported if c.status is AICitationStatus.AMBIGUOUS)
+    citation = (resolved + 0.5 * ambiguous) / len(reported) if reported else 1.0
+
+    score = (
+        CONFIDENCE_WEIGHTS["support"] * support
+        + CONFIDENCE_WEIGHTS["citation"] * citation
+        + CONFIDENCE_WEIGHTS["source_integrity"] * source_integrity
+        + CONFIDENCE_WEIGHTS["coverage"] * coverage
+    )
+    return {
+        "score": round(score, 4),
+        "components": {
+            "support": round(support, 4),
+            "citation": round(citation, 4),
+            "source_integrity": source_integrity,
+            "coverage": round(coverage, 4),
+        },
+        "counts": {
+            "substantive_claims": total,
+            "supported": supported,
+            "weak_support": weak,
+            "uncited": uncited,
+            "invalid_sources": invalid,
+            "reported_citations": len(reported),
+            "resolved_citations": resolved,
+        },
+    }
+
+
 def audit_claims(response_text: str, sources: list[object]) -> list[ClaimAudit]:
     source_map = {getattr(source, "source_key"): source for source in sources}
     pieces: list[str] = []
@@ -152,6 +213,7 @@ async def verify_response(db: AsyncSession, response_text: str, sources: list[ob
             "weak_support_claims": counts.get(AIClaimStatus.WEAK_SUPPORT.value, 0),
             "unresolved_reported_citations": citation_counts.get(AICitationStatus.UNRESOLVED.value, 0),
             "ambiguous_reported_citations": citation_counts.get(AICitationStatus.AMBIGUOUS.value, 0),
+            "confidence": confidence_score(claims, citations),
         },
     )
 

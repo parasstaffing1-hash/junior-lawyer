@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -22,7 +22,7 @@ from app.schemas.ai import (
     ConversationTurn,
     TranscriptRead,
 )
-from app.services.ai import conversations, service, speech
+from app.services.ai import conversations, reporting, service, speech
 from app.services.security.context import ActorContext
 from app.services.security.dependencies import require_actor
 from app.services.security.audit import append_audit_event
@@ -65,6 +65,21 @@ async def runs(
 @router.get("/runs/{run_id}", response_model=AIRunRead)
 async def get_run(run_id: UUID, db: AsyncSession = Depends(get_db)) -> AIRunRead:
     return AIRunRead.model_validate(await service.get_run(db, run_id))
+
+
+@router.get("/runs/{run_id}/report")
+async def run_report(run_id: UUID, db: AsyncSession = Depends(get_db)) -> Response:
+    """The run as one grounded Markdown document — answer, sources, claims,
+    citations and tool calls (the OpenContracts ResearchReport shape)."""
+    run = await service.get_run(db, run_id)
+    return Response(content=reporting.render_run_markdown(run), media_type="text/markdown")
+
+
+@router.get("/runs/{run_id}/tool-calls", response_model=list[dict])
+async def run_tool_calls(run_id: UUID, db: AsyncSession = Depends(get_db)) -> list[dict]:
+    """Every deterministic tool call the model made on this run, in order."""
+    run = await service.get_run(db, run_id)
+    return list(run.tool_calls_json or [])
 
 
 @router.patch("/runs/{run_id}/review", response_model=AIRunRead)

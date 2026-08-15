@@ -142,6 +142,7 @@ class AIRunRead(BaseModel):
     actual_output_tokens: int | None
     routing_json: dict
     retrieval_json: dict
+    tool_calls_json: list = Field(default_factory=list)
     response_text: str | None
     verification_status: AIVerificationStatus
     verification_summary_json: dict

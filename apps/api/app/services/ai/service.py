@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -28,9 +29,10 @@ from app.services.security.permissions import decide_matter_access, remote_ai_al
 from app.services.security.audit import append_audit_event
 from app.schemas.ai import AIReasoningRequest, AIReviewRequest
 from app.services.ai.prompting import estimate_tokens, system_prompt, user_prompt
-from app.services.ai.providers import ProviderRegistry
+from app.services.ai.providers import ProviderRegistry, ProviderResponse
 from app.services.ai.retrieval import RetrievedSource, retrieve_sources
 from app.services.ai.router import RouteDecision, route_task
+from app.services.ai.tools import REGISTRY, ToolSpec
 from app.services.ai.verification import verify_response
 
 
@@ -124,11 +126,101 @@ async def prepare_reasoning(db: AsyncSession, payload: AIReasoningRequest) -> di
     }
 
 
+MAX_TOOL_ROUNDS = 4
+
+
+def _tool_map(tools: list[ToolSpec] | None) -> dict[str, ToolSpec]:
+    """The run's tools merged over the built-in registry.
+
+    This is a security boundary: a caller must be able to *extend* the built-ins
+    with run-specific tools, but must never be able to *replace* a built-in
+    engine. `limitation_period` is load-bearing in an Indian practice — a model
+    that asked for it must always get the real arithmetic, never a caller-
+    supplied impostor. Re-passing a built-in spec itself (the same object, as
+    `resolve_tools` returns) is allowed and a no-op; constructing a different
+    spec under a built-in name is refused.
+    """
+    combined = dict(REGISTRY)
+    for tool in tools or []:
+        existing = combined.get(tool.name)
+        if existing is tool:
+            continue  # the caller re-passed the built-in itself — no-op
+        if tool.name in REGISTRY:
+            raise ValueError(f"Refusing to shadow built-in tool: {tool.name}")
+        combined[tool.name] = tool
+    return combined
+
+
+async def _complete_with_tools(
+    *,
+    provider,
+    system: str,
+    prompt: str,
+    max_output_tokens: int,
+    tool_schemas: list[dict] | None,
+    tool_map: dict[str, ToolSpec],
+    tool_log: list[dict],
+) -> ProviderResponse:
+    """Calls the provider, executing any deterministic tool calls the model requests.
+
+    Tool results are fed back into the user text: the engine computes, the
+    model summarises. The loop stops when the model answers without asking for
+    a tool, or after MAX_TOOL_ROUNDS rounds.
+    """
+    current_prompt = prompt
+    for _ in range(MAX_TOOL_ROUNDS):
+        result = await provider.complete(
+            system=system,
+            user=current_prompt,
+            max_output_tokens=max_output_tokens,
+            tools=tool_schemas,
+        )
+        if not result.tool_calls:
+            return result
+        tool_outputs: list[str] = []
+        for call in result.tool_calls:
+            spec = tool_map.get(call.name)
+            if spec is None:
+                entry: dict = {"name": call.name, "arguments": call.arguments, "error": f"Unknown tool: {call.name}"}
+            elif spec.requires_approval:
+                # The OLAW-style gate: the model may propose an external or
+                # side-effecting tool, but it never runs it. The run records
+                # the held call; the answer must stand without it.
+                entry = {
+                    "name": call.name,
+                    "arguments": call.arguments,
+                    "status": "awaiting_approval",
+                    "note": "Not executed: this tool requires lawyer approval.",
+                }
+                tool_log.append(entry)
+                tool_outputs.append(
+                    f"[{call.name} not executed] The tool requires lawyer approval and was not "
+                    "run. Do not present its output as fact; say the figure needs lawyer approval."
+                )
+                continue
+            else:
+                try:
+                    entry = {"name": call.name, "arguments": call.arguments, "result": spec.handler(call.arguments)}
+                except Exception as exc:  # noqa: BLE001 - recorded on the run; the model still gets a message
+                    entry = {"name": call.name, "arguments": call.arguments, "error": f"{type(exc).__name__}: {exc}"}
+            tool_log.append(entry)
+            body = entry.get("result") if "result" in entry else entry.get("error")
+            tool_outputs.append(f"[{entry['name']}] {json.dumps(body)}")
+        current_prompt = (
+            f"{prompt}\n\n"
+            "You called the tools above to get exact figures. The engine outputs "
+            "follow. Quote them; do not recompute them.\n"
+            + "\n".join(tool_outputs)
+        )
+    raise RuntimeError(f"Model kept requesting tools after {MAX_TOOL_ROUNDS} rounds; stopping.")
+
+
 async def run_reasoning(
     db: AsyncSession,
     payload: AIReasoningRequest,
     *,
     providers: ProviderRegistry | None = None,
+    tools: list[ToolSpec] | None = None,
 ) -> AIRun:
     prepared = await prepare_reasoning(db, payload)
     routing = prepared["routing"]
@@ -233,8 +325,19 @@ async def run_reasoning(
 
     system = system_prompt(payload.task_type, payload.output_language)
     prompt = user_prompt(task_type=payload.task_type, query=payload.query, sources=sources)
+    tool_schemas = [tool.schema() for tool in tools] if tools else None
+    tool_map = _tool_map(tools)
+    tool_log: list[dict] = []
     try:
-        result = await provider.complete(system=system, user=prompt, max_output_tokens=payload.max_output_tokens)
+        result = await _complete_with_tools(
+            provider=provider,
+            system=system,
+            prompt=prompt,
+            max_output_tokens=payload.max_output_tokens,
+            tool_schemas=tool_schemas,
+            tool_map=tool_map,
+            tool_log=tool_log,
+        )
     except Exception as exc:
         row.status = AIRunStatus.FAILED
         row.error_message = str(exc)[:4000]
@@ -242,6 +345,7 @@ async def run_reasoning(
         await db.commit()
         return await get_run(db, row.id)
 
+    row.tool_calls_json = tool_log
     row.response_text = result.content
     row.model_name = result.model_name
     row.actual_input_tokens = result.input_tokens

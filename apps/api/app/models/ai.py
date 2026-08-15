@@ -107,6 +107,9 @@ class AIRun(Base, UUIDMixin, TimestampMixin):
     routing_json: Mapped[dict] = mapped_column(JSON, default=dict)
     retrieval_json: Mapped[dict] = mapped_column(JSON, default=dict)
     request_snapshot_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    #: Every deterministic tool call the model made on this run, in order:
+    #: name, arguments, and the engine's result or the error.
+    tool_calls_json: Mapped[list] = mapped_column(JSON, default=list)
     response_text: Mapped[str | None] = mapped_column(Text)
     verification_status: Mapped[AIVerificationStatus] = mapped_column(
         Enum(AIVerificationStatus, native_enum=False), default=AIVerificationStatus.NOT_RUN, index=True
