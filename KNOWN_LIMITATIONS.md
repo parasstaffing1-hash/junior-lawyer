@@ -20,3 +20,15 @@
 - Legal Remedy Analysis does not ship made-up generic Indian limitation periods as active law. Active results require lawyer-reviewed, verified jurisdiction rule packs with verified authorities. The included remedy-pack file is deliberately a draft template.
 - A deterministic deadline is only computed when a verified rule supplies an explicit trigger and period and the case record contains the trigger date. Exclusions, condonation, alternate-remedy doctrine, appealability/revisionability, court-specific practice and latest binding precedent remain lawyer-review items.
 - Batch 28 RC evidence predates Batch 29. A new staging/security/recovery/load/E2E RC campaign is required before pilot-ready status can be claimed.
+
+## Build Plan · Items 5–12 (2026-08-16)
+
+The deterministic-first build plan (agent chain, attack/counterargument, witness examination, filing readiness + Draft Trust Score, approve-gated actions, workflow builder, firm knowledge, judge intelligence, medical vertical, eDiscovery, Word add-in) is implemented and green (893 passed, 3 skipped). These are the honest gaps between implemented and production-ready:
+
+- eDiscovery's heavy ingestion is a text-input pipeline. PST/MSG parsing, OCR fallback, and 1,400+ file-type extraction require the Tika-equivalent workers behind the existing jobs queue — the "scale" step, not the scaffold.
+- The Word add-in (manifest, task pane, 11 commands, session bearer bridge) needs HTTPS hosting, a device-code flow to replace the bearer bridge for external users, and AppSource packaging before distribution.
+- Judge intelligence aggregates only the firm's own recorded rows. Court-data acquisition (eCourts/SCC/Manupatra feeds) is a licensing/data-access decision, not a code gap.
+- The AI tool loop is verified live against real providers, but the matter_review and mact_recovery recipes' AI steps have not yet been run end-to-end against a live model.
+- The 0038–0046 alembic chain is written and single-headed but not yet applied to a live database (tests run in-memory); a real environment needs `alembic upgrade head` and verification.
+- The medical classifier/extractor is keyword/pattern-based by design (deterministic-first); swapping in pre-trained Indian medical NLP models is an optional accuracy upgrade, not a dependency.
+- Sampling-based eDiscovery validation reports extrapolations with sample error; full-coding reconciliation remains a review-process step, not an automated claim.
