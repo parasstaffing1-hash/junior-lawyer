@@ -34,6 +34,7 @@ class AgentRecipe(StrEnum):
     is a later, separate feature."""
 
     HEARING_PREP = "hearing_prep"
+    ATTACK_MY_CASE = "attack_my_case"
 
 
 class AgentStepKind(StrEnum):

@@ -36,7 +36,9 @@ from app.services import matters as matters_service
 from app.services.agent import memory as memory_service
 from app.services.agent.recipes import RECIPES, RecipeSpec, StepSpec, get_recipe
 from app.services.ai import service as ai_service
+from app.services.ai.tools import resolve_tools
 from app.services.documents import service as documents_service
+from app.services.evidence import standing as standing_service
 from app.services.intelligence import service as intelligence_service
 from app.services.procedure import service as procedure_service
 
@@ -128,6 +130,40 @@ async def _step_upcoming(db: AsyncSession, matter_id: UUID) -> dict:
     }
 
 
+async def _step_standing(db: AsyncSession, matter_id: UUID) -> dict:
+    """Per-issue rollup over the evidence graph: where the file stands weakest.
+
+    This describes the file as recorded, not the likely outcome — the same
+    disclaimer the standing screen carries.
+    """
+    rows = await standing_service.compute_issue_standing(db, matter_id)
+    weak = [
+        r for r in rows
+        if r["evidence_recorded"] and r["support_ratio"] is not None and r["support_ratio"] < 0.5
+    ]
+    return {
+        "issue_count": len(rows),
+        "weak_issue_count": len(weak),
+        "issues": [
+            {
+                "code": r["code"],
+                "title": r["title"],
+                "support_ratio": r["support_ratio"],
+                "supporting_count": r["supporting_count"],
+                "contradicting_count": r["contradicting_count"],
+                "open_gap_count": len(r["open_gaps"]),
+            }
+            for r in rows[:15]
+        ],
+        "weak_issues": [
+            {"code": r["code"], "title": r["title"], "support_ratio": r["support_ratio"]} for r in weak
+        ],
+        "note": None
+        if rows
+        else "No litigation issues recorded yet, so standing cannot be assessed.",
+    }
+
+
 async def _step_gaps(db: AsyncSession, matter_id: UUID) -> dict:
     contradictions = await intelligence_service.list_contradictions(db, matter_id)
     review_items = await intelligence_service.list_review_items(db, matter_id)
@@ -149,6 +185,7 @@ _DETERMINISTIC = {
     "limitation": _step_limitation,
     "upcoming": _step_upcoming,
     "gaps": _step_gaps,
+    "standing": _step_standing,
 }
 
 
@@ -241,6 +278,7 @@ async def start_run(
                         query=_render_query(step_spec, matter, mem),
                         output_language=output_language,
                     ),
+                    tools=resolve_tools(step_spec.tools),
                 )
                 step.ai_run_id = ai_run.id
                 step.output_json = {
