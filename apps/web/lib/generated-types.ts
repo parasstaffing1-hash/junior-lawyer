@@ -256,7 +256,50 @@ export interface AgendaItem {
   detail?: string | null;
 }
 
-export type AgentRecipe = "hearing_prep" | "attack_my_case";
+export interface AgentActionDecision {
+  approved: boolean;
+  notes?: string | null;
+}
+
+export interface AgentActionRead {
+  id: string;
+  run_id: string;
+  matter_id: string;
+  step_id?: string | null;
+  action_type: AgentActionType;
+  title: string;
+  rationale?: string | null;
+  target_service: string;
+  payload_json?: Record<string, unknown>;
+  status: AgentActionStatus;
+  result_json?: Record<string, unknown>;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  executed_at?: string | null;
+  error_message?: string | null;
+  created_at: string;
+}
+
+export type AgentActionStatus = "pending" | "approved" | "rejected" | "executed" | "failed" | "cancelled";
+
+export type AgentActionType = "add_deadline" | "create_task" | "draft_client_update" | "request_document" | "update_matter_stage" | "create_invoice" | "create_follow_up" | "create_hearing" | "create_application";
+
+export interface AgentPlanProposal {
+  matter_id: string;
+  goal: string;
+  output_language: string;
+  allow_remote: boolean;
+}
+
+export interface AgentPlanRead {
+  goal: string;
+  plan: string[];
+  catalogue: Record<string, unknown>[];
+  proposed_by: string;
+  note?: string | null;
+}
+
+export type AgentRecipe = "hearing_prep" | "attack_my_case" | "matter_review" | "mact_recovery" | "planned";
 
 export interface AgentRecipeRead {
   recipe: AgentRecipe;
@@ -271,6 +314,7 @@ export interface AgentRunCreate {
   recipe: AgentRecipe;
   output_language: string;
   allow_remote: boolean;
+  plan?: string[] | null;
 }
 
 export interface AgentRunDetail {
@@ -281,6 +325,7 @@ export interface AgentRunDetail {
   status: AgentRunStatus;
   output_language: string;
   summary_json?: Record<string, unknown>;
+  plan_json?: string[];
   ai_available: boolean;
   review_notes?: string | null;
   reviewed_by?: string | null;
@@ -289,6 +334,7 @@ export interface AgentRunDetail {
   completed_at?: string | null;
   created_at: string;
   steps?: AgentStepRead[];
+  actions?: AgentActionRead[];
 }
 
 export interface AgentRunRead {
@@ -299,6 +345,7 @@ export interface AgentRunRead {
   status: AgentRunStatus;
   output_language: string;
   summary_json?: Record<string, unknown>;
+  plan_json?: string[];
   ai_available: boolean;
   review_notes?: string | null;
   reviewed_by?: string | null;
@@ -1515,6 +1562,25 @@ export interface ClientUpdate {
   country?: string | null;
 }
 
+export interface CodingDecisionRead {
+  id: string;
+  queue_id: string;
+  document_id: string;
+  decision: CodingDecisionValue;
+  coded_by?: string | null;
+  rationale?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CodingDecisionValue = "relevant" | "not_relevant" | "privileged" | "uncoded";
+
+export interface CodingRequest {
+  decision: CodingDecisionValue;
+  rationale?: string | null;
+  coded_by?: string | null;
+}
+
 export interface CommandDefinition {
   id: string;
   title: string;
@@ -2193,6 +2259,40 @@ export interface CourtTrackerRead {
 
 export type CourtTrackerStatus = "active" | "paused" | "closed";
 
+export type DamagesCategory = "medical_cost" | "future_medical" | "lost_income" | "lost_earning_capacity" | "transport" | "attendant" | "pain_and_suffering" | "other";
+
+export interface DamagesItemRead {
+  category: string;
+  amount: string;
+  basis: string;
+}
+
+export interface DamagesLedgerRead {
+  id: string;
+  matter_id: string;
+  category: DamagesCategory;
+  amount: string;
+  currency: string;
+  basis: string;
+  verified: boolean;
+  source_record_id?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DamagesRead {
+  matter_id: string;
+  age: number;
+  monthly_income: string;
+  disability_percent: number;
+  fatal: boolean;
+  multiplier: number;
+  items: DamagesItemRead[];
+  grand_total: string;
+  disclaimer: string;
+}
+
 export type DateKind = "effective_date" | "execution_date" | "commencement_date" | "expiry_date" | "renewal_date" | "payment_due" | "notice_deadline" | "termination_date" | "delivery_date" | "reporting_date" | "other";
 
 export type DateRelation = "on" | "by" | "within" | "before" | "after" | "from";
@@ -2332,6 +2432,25 @@ export interface DeliveryResult {
   external_resource_id?: string | null;
   external_url?: string | null;
   metadata?: Record<string, unknown>;
+}
+
+export interface DemandPackageRead {
+  matter_id: string;
+  prepared_on: string;
+  chronology: Record<string, unknown>[];
+  gaps: Record<string, unknown>[];
+  damages: DamagesRead;
+}
+
+export interface DemandPackageRequest {
+  victim_age: number;
+  monthly_income: number | string;
+  disability_percent: number;
+  fatal: boolean;
+  pain_and_suffering: number | string;
+  transport: number | string;
+  attendant: number | string;
+  funeral: number | string;
 }
 
 export interface DeploymentApprovalCreate {
@@ -2572,6 +2691,88 @@ export interface DirectionUpdate {
   status?: DirectionStatus | null;
   due_date?: string | null;
   requires_review?: boolean | null;
+}
+
+export interface DiscoveryBatchCreate {
+  name: string;
+  source_description?: string | null;
+}
+
+export interface DiscoveryBatchRead {
+  id: string;
+  matter_id: string;
+  organization_id: string;
+  name: string;
+  source_description?: string | null;
+  status: DiscoveryBatchStatus;
+  total_items: number;
+  unique_items: number;
+  exact_duplicates: number;
+  near_duplicates: number;
+  completed_at?: string | null;
+  stats_json: Record<string, unknown>;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DiscoveryBatchStatus = "ingesting" | "processing" | "ready" | "failed";
+
+export type DiscoveryDocKind = "email" | "attachment" | "document" | "image" | "archive" | "other";
+
+export interface DiscoveryDocumentRead {
+  id: string;
+  batch_id: string;
+  matter_id: string;
+  filename: string;
+  source_path?: string | null;
+  file_extension?: string | null;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  sha256: string;
+  content_hash?: string | null;
+  kind: DiscoveryDocKind;
+  is_email: boolean;
+  email_message_id?: string | null;
+  email_thread_id?: string | null;
+  email_subject?: string | null;
+  email_from?: string | null;
+  email_to_json: unknown[];
+  email_date?: string | null;
+  ocr_needed: boolean;
+  language?: string | null;
+  pii_flags_json: unknown[];
+  entity_flags_json: unknown[];
+  processing_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DiscoveryFindingRead {
+  id: string;
+  matter_id: string;
+  document_id: string;
+  kind: FindingKind;
+  label: string;
+  detail?: string | null;
+  confidence: number;
+  reviewed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DiscoveryIngestRequest {
+  filename: string;
+  content: string;
+  source_path?: string | null;
+  mime_type?: string | null;
+  is_email: boolean;
+  email_message_id?: string | null;
+  email_thread_id?: string | null;
+  email_subject?: string | null;
+  email_from?: string | null;
+  email_to?: string[] | null;
+  email_date?: string | null;
 }
 
 export type DocumentAccessLevel = "view" | "download" | "edit";
@@ -3550,6 +3751,111 @@ export type FeeModel = "hourly" | "fixed" | "retainer" | "capped" | "contingency
 
 export type FieldKind = "text" | "multiline" | "date" | "money" | "integer";
 
+export interface FilingArtifactCreate {
+  requirement_id: string;
+  artifact_key: string;
+  kind: FilingArtifactKind;
+  title: string;
+  source_type: string;
+  source_id?: string | null;
+  source_label?: string | null;
+  verified: boolean;
+}
+
+export type FilingArtifactKind = "legal_draft" | "evidence_bundle" | "court_fee" | "affidavit" | "document" | "calculation" | "other";
+
+export interface FilingArtifactRead {
+  id: string;
+  requirement_id: string;
+  package_id: string;
+  artifact_key: string;
+  kind: FilingArtifactKind;
+  title: string;
+  source_type: string;
+  source_id: string | null;
+  source_label: string | null;
+  storage_key: string | null;
+  sha256: string | null;
+  verified: boolean;
+  metadata_json?: Record<string, unknown>;
+}
+
+export interface FilingPackageCreate {
+  title: string;
+  proceeding_type: string;
+  procedure_pack_id?: string | null;
+  required_pleadings?: string[];
+  notes?: string | null;
+}
+
+export interface FilingPackageDetail {
+  id: string;
+  matter_id: string;
+  procedure_pack_id: string | null;
+  title: string;
+  proceeding_type: string;
+  status: FilingPackageStatus;
+  readiness_score: number;
+  blocking_summary_json?: unknown[];
+  filed_on: string | null;
+  filed_case_number: string | null;
+  generated_storage_key: string | null;
+  sha256: string | null;
+  notes: string | null;
+  metadata_json?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  requirements?: FilingRequirementRead[];
+  artifacts?: FilingArtifactRead[];
+}
+
+export interface FilingPackageRead {
+  id: string;
+  matter_id: string;
+  procedure_pack_id: string | null;
+  title: string;
+  proceeding_type: string;
+  status: FilingPackageStatus;
+  readiness_score: number;
+  blocking_summary_json?: unknown[];
+  filed_on: string | null;
+  filed_case_number: string | null;
+  generated_storage_key: string | null;
+  sha256: string | null;
+  notes: string | null;
+  metadata_json?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export type FilingPackageStatus = "draft" | "in_progress" | "ready" | "filed" | "closed";
+
+export interface FilingPackageUpdate {
+  title?: string | null;
+  status?: FilingPackageStatus | null;
+  filed_on?: string | null;
+  filed_case_number?: string | null;
+  notes?: string | null;
+}
+
+export type FilingRequirementKind = "jurisdiction" | "limitation" | "parties" | "pleading" | "annexure" | "court_fee" | "affidavit" | "application" | "other";
+
+export interface FilingRequirementRead {
+  id: string;
+  package_id: string;
+  requirement_key: string;
+  kind: FilingRequirementKind;
+  title: string;
+  description: string | null;
+  position: number;
+  procedure_step_code: string | null;
+  status: FilingRequirementStatus;
+  evidence_note: string | null;
+  metadata_json?: Record<string, unknown>;
+}
+
+export type FilingRequirementStatus = "pending" | "satisfied" | "blocking";
+
 export interface FinancialSummary {
   currency: string;
   window_days?: number | null;
@@ -3560,6 +3866,8 @@ export interface FinancialSummary {
   collection_rate: number;
   ageing: Record<string, number>;
 }
+
+export type FindingKind = "relevance" | "privilege" | "pii" | "issue";
 
 export interface FindingUpdate {
   status: ReviewFindingStatus;
@@ -3580,6 +3888,8 @@ export interface GapRead {
   metadata_json: Record<string, unknown>;
   created_at: string;
 }
+
+export type GapSeverity = "info" | "warning" | "critical";
 
 export type GapStatus = "open" | "resolved" | "dismissed";
 
@@ -4272,6 +4582,48 @@ export interface JobsDashboard {
 export type JournalEntryStatus = "posted" | "reversed";
 
 export type JournalEntryType = "deposit" | "refund" | "disbursement" | "fee_transfer" | "adjustment" | "reversal";
+
+export interface JudgeCitationAggregateRead {
+  id: string;
+  judge_profile_id: string;
+  citation_key: string;
+  citation_label: string;
+  authority_type: string;
+  times_cited: number;
+  matters_json: unknown[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JudgeProfileCreate {
+  name: string;
+  court_name: string;
+  court_level?: string | null;
+}
+
+export interface JudgeProfileRead {
+  id: string;
+  organization_id: string;
+  name: string;
+  normalized_name: string;
+  court_name: string;
+  court_level?: string | null;
+  status: JudgeProfileStatus;
+  verified: boolean;
+  matters_appeared: number;
+  matters_ongoing: number;
+  matters_closed: number;
+  disposals: number;
+  adjournment_count: number;
+  stats_json: Record<string, unknown>;
+  sources_json: unknown[];
+  last_refreshed_at?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type JudgeProfileStatus = "building" | "verified" | "stale";
 
 export interface JudgmentImportParagraph {
   paragraph_number?: string | null;
@@ -5069,6 +5421,48 @@ export type MatterAccessLevel = "view" | "work" | "manage";
 
 export type MatterAccessMode = "organization" | "explicit";
 
+export interface MatterApplicationCreate {
+  application_type: string;
+  title: string;
+  filed_on?: string | null;
+  status: MatterApplicationStatus;
+  relief_sought?: string | null;
+  next_date?: string | null;
+  court_name?: string | null;
+  source_document_id?: string | null;
+  notes?: string | null;
+}
+
+export interface MatterApplicationRead {
+  application_type: string;
+  title: string;
+  filed_on?: string | null;
+  status: MatterApplicationStatus;
+  relief_sought?: string | null;
+  next_date?: string | null;
+  court_name?: string | null;
+  source_document_id?: string | null;
+  notes?: string | null;
+  id: string;
+  matter_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type MatterApplicationStatus = "draft" | "filed" | "pending" | "listed" | "allowed" | "dismissed" | "withdrawn";
+
+export interface MatterApplicationUpdate {
+  application_type?: string | null;
+  title?: string | null;
+  filed_on?: string | null;
+  status?: MatterApplicationStatus | null;
+  relief_sought?: string | null;
+  next_date?: string | null;
+  court_name?: string | null;
+  source_document_id?: string | null;
+  notes?: string | null;
+}
+
 export interface MatterCreate {
   title: string;
   reference_number?: string | null;
@@ -5347,6 +5741,63 @@ export interface MatterUpdate {
   description?: string | null;
   status?: MatterStatus | null;
   primary_language?: MatterLanguage | null;
+}
+
+export interface MedicalChronologyRead {
+  id: string;
+  matter_id: string;
+  record_id?: string | null;
+  event_key: string;
+  event_date?: string | null;
+  category: string;
+  title: string;
+  description?: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MedicalGapRead {
+  id: string;
+  matter_id: string;
+  from_date?: string | null;
+  to_date?: string | null;
+  severity: GapSeverity;
+  title: string;
+  description?: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MedicalRecordCreate {
+  text: string;
+  document_id?: string | null;
+  record_type?: MedicalRecordKind | null;
+}
+
+export type MedicalRecordKind = "discharge_summary" | "prescription" | "bill" | "imaging" | "lab_report" | "disability_certificate" | "other";
+
+export interface MedicalRecordRead {
+  id: string;
+  matter_id: string;
+  document_id?: string | null;
+  record_type: MedicalRecordKind;
+  facility?: string | null;
+  doctor?: string | null;
+  service_date?: string | null;
+  admitted_on?: string | null;
+  discharged_on?: string | null;
+  diagnosis_json: unknown[];
+  medications_json: unknown[];
+  procedures_json: unknown[];
+  total_cost?: string | null;
+  currency: string;
+  confidence: number;
+  flags_json: unknown[];
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface MembershipRead {
@@ -6882,6 +7333,29 @@ export interface ReviewItemUpdate {
 
 export type ReviewPriority = "low" | "medium" | "high";
 
+export interface ReviewQueueCreate {
+  name: string;
+  assigned_to?: string | null;
+  only_findings?: string[] | null;
+}
+
+export interface ReviewQueueRead {
+  id: string;
+  matter_id: string;
+  organization_id: string;
+  name: string;
+  filter_json: Record<string, unknown>;
+  assigned_to?: string | null;
+  total_documents: number;
+  coded_count: number;
+  relevant_count: number;
+  privileged_count: number;
+  status: string;
+  stats_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ReviewRequestCreate {
   document_version_id?: string | null;
   assigned_to_membership_id: string;
@@ -7862,6 +8336,11 @@ export interface ValidationEvidenceRead {
 
 export type ValidationExecutionMode = "local" | "staging" | "manual";
 
+export interface ValidationRequest {
+  sample_size: number;
+  batch_id?: string | null;
+}
+
 export type ValidationRunStatus = "pending" | "running" | "passed" | "failed" | "blocked" | "skipped";
 
 export type ValidationScenarioKind = "e2e" | "security" | "load" | "recovery" | "accessibility" | "data_integrity" | "bilingual" | "large_document" | "workers" | "deployment";
@@ -8013,6 +8492,85 @@ export interface WorkerRead {
   current_job_id: string | null;
   jobs_succeeded: number;
   jobs_failed: number;
+}
+
+export interface WorkflowDefinitionCreate {
+  recipe_key: string;
+  title: string;
+  description?: string | null;
+  steps: WorkflowStepCreate[];
+}
+
+export interface WorkflowDefinitionDetail {
+  id: string;
+  organization_id: string;
+  recipe_key: string;
+  version: number;
+  title: string;
+  description: string | null;
+  status: WorkflowStatus;
+  source_recipe: string | null;
+  run_count: number;
+  last_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+  steps?: WorkflowStepRead[];
+}
+
+export interface WorkflowDefinitionRead {
+  id: string;
+  organization_id: string;
+  recipe_key: string;
+  version: number;
+  title: string;
+  description: string | null;
+  status: WorkflowStatus;
+  source_recipe: string | null;
+  run_count: number;
+  last_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowDefinitionUpdate {
+  title?: string | null;
+  description?: string | null;
+  status?: WorkflowStatus | null;
+  steps?: WorkflowStepCreate[] | null;
+}
+
+export interface WorkflowRunRequest {
+  matter_id: string;
+  output_language: string;
+  allow_remote: boolean;
+}
+
+export type WorkflowStatus = "draft" | "active" | "deprecated";
+
+export interface WorkflowStepCreate {
+  step_key: string;
+  label?: string | null;
+  kind: WorkflowStepKind;
+  task_type?: string | null;
+  query_template?: string | null;
+  tools?: string[];
+  config?: Record<string, unknown>;
+  enabled: boolean;
+}
+
+export type WorkflowStepKind = "deterministic" | "ai";
+
+export interface WorkflowStepRead {
+  id: string;
+  position: number;
+  step_key: string;
+  label: string;
+  kind: WorkflowStepKind;
+  task_type: string | null;
+  query_template: string | null;
+  tools_json?: unknown[];
+  config_json?: Record<string, unknown>;
+  enabled: boolean;
 }
 
 export interface WorkflowTaskCreate {

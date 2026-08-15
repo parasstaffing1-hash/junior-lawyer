@@ -16,6 +16,52 @@ from app.models.intelligence import (
     SourceRelation,
     StatementKind,
 )
+from app.models.judges import JudgeProfileStatus
+
+
+class JudgeProfileCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=300)
+    court_name: str = Field(min_length=2, max_length=350)
+    court_level: str | None = None
+
+
+class JudgeProfileRead(BaseModel):
+    id: UUID
+    organization_id: UUID
+    name: str
+    normalized_name: str
+    court_name: str
+    court_level: str | None = None
+    status: JudgeProfileStatus
+    verified: bool
+    matters_appeared: int
+    matters_ongoing: int
+    matters_closed: int
+    disposals: int
+    adjournment_count: int
+    stats_json: dict
+    sources_json: list
+    last_refreshed_at: datetime | None = None
+    notes: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class JudgeCitationAggregateRead(BaseModel):
+    id: UUID
+    judge_profile_id: UUID
+    citation_key: str
+    citation_label: str
+    authority_type: str
+    times_cited: int
+    matters_json: list
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 class SourceRead(BaseModel):

@@ -1,8 +1,9 @@
+from datetime import date
 from enum import StrEnum
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, Enum, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, Date, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
@@ -118,6 +119,13 @@ class Matter(Base, UUIDMixin, TimestampMixin):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    applications = relationship(
+        "MatterApplication",
+        back_populates="matter",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="MatterApplication.next_date",
+    )
 
 
 class PartyRole(StrEnum):
@@ -137,6 +145,53 @@ class PartyKind(StrEnum):
     COMPANY = "company"
     GOVERNMENT = "government"
     OTHER = "other"
+
+
+class MatterApplicationStatus(StrEnum):
+    """Lifecycle of an application/interlocutory petition on a matter."""
+
+    DRAFT = "draft"
+    FILED = "filed"
+    PENDING = "pending"
+    LISTED = "listed"
+    ALLOWED = "allowed"
+    DISMISSED = "dismissed"
+    WITHDRAWN = "withdrawn"
+
+
+class MatterApplication(Base, UUIDMixin, TimestampMixin):
+    """An application or interlocutory petition filed in the matter.
+
+    Civil/consumer/criminal practice is full of interim applications — stay,
+    ad interim injunction, exemption from filing certified copies, condonation
+    of delay, amendment of pleadings, substituted service, and so on. Each has
+    a next date that drives the agent's "what is due" picture, so applications
+    are first-class rows rather than notes inside a document.
+    """
+
+    __tablename__ = "matter_applications"
+
+    matter_id: Mapped[UUID] = mapped_column(
+        ForeignKey("matters.id", ondelete="CASCADE"), index=True
+    )
+    application_type: Mapped[str] = mapped_column(String(160), index=True)
+    title: Mapped[str] = mapped_column(String(350))
+    filed_on: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    status: Mapped[MatterApplicationStatus] = mapped_column(
+        Enum(MatterApplicationStatus, native_enum=False),
+        default=MatterApplicationStatus.FILED,
+        index=True,
+    )
+    relief_sought: Mapped[str | None] = mapped_column(Text)
+    next_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    court_name: Mapped[str | None] = mapped_column(String(300))
+    source_document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    matter = relationship("Matter", back_populates="applications")
 
 
 class MatterParty(Base, UUIDMixin, TimestampMixin):

@@ -29,7 +29,7 @@ from app.schemas.drafting import (
     LegalDraftVersionRead,
 )
 from app.models.drafting import LegalDraftStatus
-from app.services.drafting import dispatch, library, service
+from app.services.drafting import dispatch, library, service, verify as draft_verify
 from app.services.security.context import ActorContext
 from app.services.security.dependencies import require_actor
 from app.services.drafting.catalog import DRAFT_DEFINITIONS, get_draft_catalog
@@ -200,6 +200,17 @@ async def approve_draft(
         draft=LegalDraftRead.model_validate(draft),
         version=LegalDraftVersionRead.model_validate(version),
     )
+
+
+@router.post("/{draft_id}/trust-score")
+async def compute_trust_score(
+    draft_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Runs the deterministic draft-consistency checks and returns the Draft
+    Trust Score (0-100) with per-check findings. Auditably reproducible."""
+    draft = await service.get_draft(db, draft_id)
+    return await draft_verify.recompute_trust_score(db, draft)
 
 
 @router.get("/{draft_id}/versions", response_model=list[LegalDraftVersionRead])

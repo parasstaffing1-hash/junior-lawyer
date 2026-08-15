@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CheckIcon, LockIcon, SparklesIcon } from "@/components/icons";
 import { apiFetch } from "@/lib/client";
 import { formatEnum } from "@/lib/format";
 import type { AgentRunWithSteps, AgentRun, Matter } from "@/lib/server-api";
+import type { AgentRecipeRead } from "@/lib/generated-types";
 
 type StepOutput = Record<string, unknown>;
 
@@ -96,6 +97,138 @@ function StepBody({ stepKey, output }: { stepKey: string; output: StepOutput }) 
     );
   }
 
+  if (stepKey === "standing") {
+    const issues = (output.issues as Array<Record<string, unknown>>) ?? [];
+    const weak = (output.weak_issues as Array<Record<string, unknown>>) ?? [];
+    if (!issues.length) return <p className="agent-step-note">{String(output.note ?? "No issues recorded.")}</p>;
+    return (
+      <>
+        {weak.length ? (
+          <p className="agent-step-note warn">{weak.length} issue{weak.length > 1 ? "s" : ""} standing weak — the file has less than half its recorded evidence supporting them.</p>
+        ) : null}
+        <ul className="agent-list">
+          {issues.map((issue, i) => {
+            const ratio = typeof issue.support_ratio === "number" ? issue.support_ratio : null;
+            return (
+              <li key={i}>
+                <strong>{String(issue.title ?? "")}</strong>
+                <span>
+                  {ratio !== null ? `${Math.round(ratio * 100)}% evidence support` : "no evidence assessed"}
+                  {" · "}{String(issue.supporting_count ?? 0)} supporting / {String(issue.contradicting_count ?? 0)} contradicting
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
+  }
+
+  if (stepKey === "latest_orders") {
+    const orders = (output.orders as Array<Record<string, unknown>>) ?? [];
+    const directions = (output.directions as Array<Record<string, unknown>>) ?? [];
+    if (!orders.length && !directions.length) {
+      return <p className="agent-step-note">{String(output.note ?? "No orders recorded.")}</p>;
+    }
+    return (
+      <ul className="agent-list">
+        {orders.map((o, i) => (
+          <li key={`o${i}`}><strong>{String(o.title ?? "")}</strong><span>{formatEnum(String(o.order_type ?? "order"))} · {String(o.date ?? "")}</span></li>
+        ))}
+        {directions.map((d, i) => (
+          <li key={`d${i}`}><strong>{String(d.text ?? "")}</strong><span>Open direction · due {String(d.due_date ?? "not set")}</span></li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (stepKey === "pending_applications") {
+    const applications = (output.applications as Array<Record<string, unknown>>) ?? [];
+    if (!applications.length) return <p className="agent-step-note">{String(output.note ?? "Nothing pending.")}</p>;
+    return (
+      <ul className="agent-list">
+        {applications.map((app, i) => (
+          <li key={i}>
+            <strong>{String(app.title ?? "")}</strong>
+            <span>
+              {formatEnum(String(app.application_type ?? "application"))} · {String(app.status ?? "")}
+              {app.next_date ? ` · next ${String(app.next_date)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (stepKey === "authorities_bundle") {
+    const bundle = (output.bundle as Array<Record<string, unknown>>) ?? [];
+    if (!bundle.length) return <p className="agent-step-note">{String(output.note ?? "No authorities linked.")}</p>;
+    return (
+      <ul className="agent-list">
+        {bundle.map((item, i) => {
+          const authorities = (item.authorities as Array<Record<string, unknown>>) ?? [];
+          return (
+            <li key={i}>
+              <strong>{String(item.issue ?? "")}</strong>
+              {authorities.length ? (
+                <span>
+                  {authorities.map((a) => `${String(a.citation ?? "")}${a.verified ? " ✓" : ""}`).join(" · ")}
+                </span>
+              ) : (
+                <span>no authorities linked yet</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  if (stepKey === "medical_chronology") {
+    const events = (output.events as Array<Record<string, unknown>>) ?? [];
+    if (!events.length) return <p className="agent-step-note">{String(output.note ?? "No medical timeline.")}</p>;
+    return (
+      <ul className="agent-list">
+        {events.map((e, i) => (
+          <li key={i}><strong>{String(e.title ?? "")}</strong><span>{String(e.on ?? "no date")} · {formatEnum(String(e.category ?? "treatment"))}</span></li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (stepKey === "medical_gaps") {
+    const gaps = (output.gaps as Array<Record<string, unknown>>) ?? [];
+    if (!gaps.length) return <p className="agent-step-note">{String(output.note ?? "No gaps detected.")}</p>;
+    return (
+      <ul className="agent-list">
+        {gaps.map((g, i) => (
+          <li key={i}>
+            <strong>{String(g.title ?? "")}</strong>
+            <span>{formatEnum(String(g.severity ?? "warning"))}
+              {g.from_date ? ` · from ${String(g.from_date)}` : ""}
+              {g.to_date ? ` to ${String(g.to_date)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (stepKey === "damages_ledger") {
+    const lines = (output.lines as Array<Record<string, unknown>>) ?? [];
+    if (!lines.length) return <p className="agent-step-note">{String(output.note ?? "No damages lines.")}</p>;
+    return (
+      <ul className="agent-list">
+        {lines.map((line, i) => (
+          <li key={i}>
+            <strong>{formatEnum(String(line.category ?? ""))} · ₹{String(line.amount ?? "0")}</strong>
+            <span>{String(line.basis ?? "")}{line.verified ? " · verified" : " · unverified — confirm before claiming"}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   // AI steps
   if (typeof output.response_text === "string" && output.response_text) {
     return <p className="agent-step-prose">{output.response_text}</p>;
@@ -113,10 +246,25 @@ export function AgentWorkspace({
   apiReachable: boolean;
 }) {
   const [matterId, setMatterId] = useState(matters[0]?.id ?? "");
+  const [recipes, setRecipes] = useState<AgentRecipeRead[]>([]);
+  const [recipe, setRecipe] = useState("hearing_prep");
   const [run, setRun] = useState<AgentRunWithSteps | null>(null);
   const [runs, setRuns] = useState<AgentRun[]>(initialRuns);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiFetch<AgentRecipeRead[]>("/agent/recipes", {})
+      .then((items) => {
+        setRecipes(items);
+        if (items.length) setRecipe(items[0].recipe);
+      })
+      .catch(() => {
+        /* recipes are a nicety; the default run still works */
+      });
+  }, []);
+
+  const activeRecipe = recipes.find((r) => r.recipe === recipe);
 
   async function start() {
     if (!matterId) return;
@@ -125,7 +273,7 @@ export function AgentWorkspace({
     try {
       const created = await apiFetch<AgentRunWithSteps>("/agent/runs", {
         method: "POST",
-        body: JSON.stringify({ matter_id: matterId, recipe: "hearing_prep" }),
+        body: JSON.stringify({ matter_id: matterId, recipe }),
       });
       setRun(created);
       setRuns((previous) => [created, ...previous]);
@@ -160,7 +308,7 @@ export function AgentWorkspace({
         <div>
           <div className="page-icon" aria-hidden="true"><SparklesIcon /></div>
           <div className="eyebrow">Junior Lawyer Agent</div>
-          <h1 className="page-title">Prepare for hearing</h1>
+          <h1 className="page-title">Agent workspace</h1>
           <p className="page-subtitle">
             One instruction, several steps. The agent reads the matter, its history, the
             limitation position, what is due and what is missing — then stops for you. It
@@ -192,10 +340,25 @@ export function AgentWorkspace({
               )}
             </select>
           </label>
+          <label className="tool-field">
+            <span>Recipe</span>
+            <select value={recipe} onChange={(e) => setRecipe(e.target.value)}>
+              {recipes.length ? (
+                recipes.map((r) => (
+                  <option key={r.recipe} value={r.recipe}>
+                    {r.title} — {r.deterministic_step_count} deterministic, {r.step_count - r.deterministic_step_count} AI
+                  </option>
+                ))
+              ) : (
+                <option value="hearing_prep">Prepare for hearing</option>
+              )}
+            </select>
+          </label>
           <button className="primary-button" type="button" onClick={start} disabled={busy || !matterId}>
-            {busy ? "Running…" : "Prepare for hearing"}
+            {busy ? "Running…" : activeRecipe ? activeRecipe.title : "Prepare for hearing"}
           </button>
         </div>
+        {activeRecipe?.description ? <p className="agent-recipe-description">{activeRecipe.description}</p> : null}
         {error ? <p className="agent-error" role="alert">{error}</p> : null}
       </section>
 

@@ -15,7 +15,12 @@ class Settings(BaseSettings):
     api_docs_enabled: bool = True
     api_v1_prefix: str = "/api/v1"
     database_url: str = "sqlite+aiosqlite:///./junior_lawyer.db"
-    frontend_origins: list[str] | str = ["http://localhost:3000", "https://*.onrender.com", "https://junior-lawyer-web.onrender.com"]
+    frontend_origins: list[str] | str = [
+        "http://localhost:3000",
+        "https://localhost:3001",
+        "https://*.onrender.com",
+        "https://junior-lawyer-web.onrender.com",
+    ]
 
     storage_root: Path = Path("./data/documents")
     storage_backend: str = "local"

@@ -31,10 +31,26 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 class AgentRecipe(StrEnum):
     """A named sequence of steps. Recipes are defined in code rather than as
     rows, because each one names the engines it calls; a firm-authored builder
-    is a later, separate feature."""
+    is a later, separate feature.
+
+    `PLANNED` is the planning mode: the model proposes an ordered step list
+    from the available catalogue, the executor validates it against the
+    whitelist before running, and the run records the plan that was executed.
+    """
 
     HEARING_PREP = "hearing_prep"
     ATTACK_MY_CASE = "attack_my_case"
+    MATTER_REVIEW = "matter_review"
+    MACT_RECOVERY = "mact_recovery"
+    PLANNED = "planned"
+
+    @classmethod
+    def _missing_(cls, value):
+        """Firm-authored workflows may invent recipe keys; a run must be able
+        to record them without the enum refusing."""
+        member = str.__new__(cls, value)
+        member._value_ = value
+        return member
 
 
 class AgentStepKind(StrEnum):
@@ -88,7 +104,10 @@ class AgentRun(Base, UUIDMixin, TimestampMixin):
     matter_id: Mapped[UUID] = mapped_column(
         ForeignKey("matters.id", ondelete="CASCADE"), index=True
     )
-    recipe: Mapped[AgentRecipe] = mapped_column(Enum(AgentRecipe, native_enum=False), index=True)
+    #: Stored as a string so firm-authored workflow keys (not just the built-in
+    #: enum values) can be recorded. The enum's `_missing_` keeps the Python
+    #: side happy for code that type-checks against AgentRecipe.
+    recipe: Mapped[AgentRecipe] = mapped_column(String(120), index=True)
     title: Mapped[str] = mapped_column(String(250))
     status: Mapped[AgentRunStatus] = mapped_column(
         Enum(AgentRunStatus, native_enum=False), default=AgentRunStatus.RUNNING, index=True
@@ -99,6 +118,10 @@ class AgentRun(Base, UUIDMixin, TimestampMixin):
     #: True when at least one AI step was skipped for want of a provider, so
     #: the report can say so rather than quietly reading as complete.
     ai_available: Mapped[bool] = mapped_column(default=False)
+    #: Planning mode only. The ordered list of step keys the model proposed and
+    #: the executor validated before running, e.g. ["matter_brief",
+    #: "limitation", "authorities_bundle"]. Empty for fixed recipes.
+    plan_json: Mapped[list] = mapped_column(JSON, default=list)
     review_notes: Mapped[str | None] = mapped_column(Text)
     reviewed_by: Mapped[str | None] = mapped_column(String(250))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -111,6 +134,13 @@ class AgentRun(Base, UUIDMixin, TimestampMixin):
         cascade="all, delete-orphan",
         lazy="selectin",
         order_by="AgentStep.ordinal",
+    )
+    actions = relationship(
+        "AgentAction",
+        back_populates="run",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="AgentAction.created_at",
     )
 
 

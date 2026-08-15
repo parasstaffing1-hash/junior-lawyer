@@ -23,7 +23,9 @@ from app.api.routes.documents import router as documents_router
 from app.api.routes.drafting import router as drafting_router
 from app.api.routes.agent import router as agent_router
 from app.api.routes.evidence import router as evidence_router
+from app.api.routes.ediscovery import router as ediscovery_router
 from app.api.routes.experience import router as experience_router
+from app.api.routes.filing import router as filing_router
 from app.api.routes.health import router as health_router
 from app.api.routes.language import router as language_router
 from app.api.routes.intelligence import router as intelligence_router
@@ -32,6 +34,7 @@ from app.api.routes.knowledge import router as knowledge_router
 from app.api.routes.legal_data import router as legal_data_router
 from app.api.routes.jobs import router as jobs_router
 from app.api.routes.matters import router as matters_router
+from app.api.routes.medical import router as medical_router
 from app.api.routes.operations import router as operations_router
 from app.api.routes.research import router as research_router
 from app.api.routes.remedies import router as remedies_router
@@ -44,6 +47,7 @@ from app.api.routes.release import router as release_router
 from app.api.routes.procedure import router as procedure_router
 from app.api.routes.deployment import router as deployment_router
 from app.api.routes.validation import router as validation_router
+from app.api.routes.workflows import router as workflows_router
 from app.core.config import settings
 from app.core.structured_logging import configure_structured_logging
 from app.db.base import Base
@@ -167,7 +171,9 @@ app.include_router(crm_router, prefix=settings.api_v1_prefix)
 app.include_router(documents_router, prefix=settings.api_v1_prefix)
 app.include_router(drafting_router, prefix=settings.api_v1_prefix)
 app.include_router(evidence_router, prefix=settings.api_v1_prefix)
+app.include_router(ediscovery_router, prefix=settings.api_v1_prefix)
 app.include_router(experience_router, prefix=settings.api_v1_prefix)
+app.include_router(filing_router, prefix=settings.api_v1_prefix)
 app.include_router(intelligence_router, prefix=settings.api_v1_prefix)
 app.include_router(integrations_router, prefix=settings.api_v1_prefix)
 app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
@@ -175,6 +181,7 @@ app.include_router(legal_data_router, prefix=settings.api_v1_prefix)
 app.include_router(jobs_router, prefix=settings.api_v1_prefix)
 app.include_router(language_router, prefix=settings.api_v1_prefix)
 app.include_router(matters_router, prefix=settings.api_v1_prefix)
+app.include_router(medical_router, prefix=settings.api_v1_prefix)
 app.include_router(operations_router, prefix=settings.api_v1_prefix)
 app.include_router(research_router, prefix=settings.api_v1_prefix)
 app.include_router(remedies_router, prefix=settings.api_v1_prefix)
@@ -186,4 +193,5 @@ app.include_router(release_router, prefix=settings.api_v1_prefix)
 app.include_router(procedure_router, prefix=settings.api_v1_prefix)
 app.include_router(deployment_router, prefix=settings.api_v1_prefix)
 app.include_router(validation_router, prefix=settings.api_v1_prefix)
+app.include_router(workflows_router, prefix=settings.api_v1_prefix)
 app.include_router(tools_router, prefix=settings.api_v1_prefix)

@@ -121,6 +121,69 @@ HEARING_PREP = RecipeSpec(
 )
 
 
+MATTER_REVIEW = RecipeSpec(
+    recipe=AgentRecipe.MATTER_REVIEW,
+    title="Review the matter file",
+    description=(
+        "A full-file review: what the court has ordered, what applications are "
+        "pending, what law the file rests on, the authorities tied to each issue, "
+        "what the other side will cite against us, and what submissions could be "
+        "drafted next."
+    ),
+    steps=(
+        StepSpec(key="matter_brief", label="Matter and parties", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="procedural_history", label="Procedural history", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="latest_orders", label="Latest court orders", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="pending_applications", label="Pending applications", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="limitation", label="Limitation position", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="upcoming", label="What is due", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="gaps", label="Gaps and unresolved contradictions", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="standing", label="Where the file stands weakest", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(key="authorities_bundle", label="Authorities tied to each issue", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(
+            key="relevant_law",
+            label="The law in play",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.RESEARCH_SYNTHESIS,
+            query_template=(
+                "Identify the statutes, sections and leading judgments the matter's "
+                "issues turn on, and state what each is usually cited for. "
+                "Matter: $matter_title. Issues already recorded: $issues. "
+                "Grounded only in the supplied corpus sources; where the corpus "
+                "does not cover a point, say so rather than inventing an authority."
+            ),
+        ),
+        StepSpec(
+            key="adverse_authorities",
+            label="Authorities the other side will cite",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.RESEARCH_SYNTHESIS,
+            query_template=(
+                "Search for authorities a court would be likely to cite AGAINST the "
+                "matter's position on each recorded issue — the adverse precedent. "
+                "For each, give the point it stands for and the answer or "
+                "distinction the file can make. "
+                "Matter: $matter_title. Issues: $issues. Contradictions: $contradictions."
+            ),
+        ),
+        StepSpec(
+            key="draft_submissions",
+            label="Submissions that could be drafted next",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.CUSTOM_DRAFTING,
+            query_template=(
+                "Propose the next written submissions or applications this file is "
+                "ready for — for example written submissions, an application to "
+                "amend, a reply — with the sections such a draft would need and the "
+                "facts each would draw on. Do not draft the full text; give the "
+                "plan a lawyer would approve. "
+                "Matter: $matter_title. Strategy: $strategy."
+            ),
+        ),
+    ),
+)
+
+
 ATTACK_MY_CASE = RecipeSpec(
     recipe=AgentRecipe.ATTACK_MY_CASE,
     title="Attack my case",
@@ -146,6 +209,19 @@ ATTACK_MY_CASE = RecipeSpec(
             kind=AgentStepKind.DETERMINISTIC,
         ),
         StepSpec(
+            key="adverse_authorities",
+            label="Authorities the other side will cite",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.RESEARCH_SYNTHESIS,
+            query_template=(
+                "Search for authorities a court would be likely to cite AGAINST the "
+                "matter's position on each recorded issue — the adverse precedent. "
+                "For each, give the point it stands for and the answer or "
+                "distinction the file can make. "
+                "Matter: $matter_title. Issues: $issues. Contradictions: $contradictions."
+            ),
+        ),
+        StepSpec(
             key="counterarguments",
             label="What the other side will say",
             kind=AgentStepKind.AI,
@@ -166,13 +242,97 @@ ATTACK_MY_CASE = RecipeSpec(
             query_template=(
                 "Write the other side's brief against this matter as a senior could read it "
                 "in ninety seconds: the strongest attacks, the weakest answers on the file, "
-                "and what would change the picture. "
+                "and what would change the picture. Attack on four vectors and no further: "
+                "(1) jurisdiction and maintainability, (2) limitation and delay, "
+                "(3) the substance of each issue, and (4) evidence, proof and admissibility. "
+                "Then rank the opponent's ten strongest arguments, each with the single "
+                "recommended response. "
                 "Matter: $matter_title. Strategy on file: $strategy. "
                 "You may call the limitation_period, legal_deadline, claim_interest and "
                 "court_fee tools for any arithmetic; the engines are authoritative and you "
                 "only summarise their output."
             ),
             tools=("limitation_period", "legal_deadline", "claim_interest", "court_fee"),
+        ),
+        StepSpec(
+            key="authorities_bundle",
+            label="Authorities we can defend with",
+            kind=AgentStepKind.DETERMINISTIC,
+        ),
+    ),
+)
+
+
+MACT_RECOVERY = RecipeSpec(
+    recipe=AgentRecipe.MACT_RECOVERY,
+    title="Motor accident claim (MACT)",
+    description=(
+        "The claims brief for a motor-accident matter under the Motor Vehicles "
+        "Act, 1988: the medical timeline, missing bills, the damages ledger, "
+        "limitation, the law of s.166/s.140/s.163A, and what the insurer will "
+        "argue. Run it before a claims petition is filed."
+    ),
+    steps=(
+        StepSpec(key="matter_brief", label="Matter and parties", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(
+            key="medical_chronology",
+            label="Medical chronology",
+            kind=AgentStepKind.DETERMINISTIC,
+        ),
+        StepSpec(
+            key="medical_gaps",
+            label="Missing medical records",
+            kind=AgentStepKind.DETERMINISTIC,
+        ),
+        StepSpec(
+            key="damages_ledger",
+            label="Damages ledger",
+            kind=AgentStepKind.DETERMINISTIC,
+        ),
+        StepSpec(key="limitation", label="Limitation position", kind=AgentStepKind.DETERMINISTIC),
+        StepSpec(
+            key="relevant_law",
+            label="The law in play",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.RESEARCH_SYNTHESIS,
+            query_template=(
+                "Identify the provisions of the Motor Vehicles Act 1988 this claim "
+                "turns on — s.166 (claims petition), s.140 (no-fault liability), "
+                "s.163A (structured formula compensation) and the Second Schedule — "
+                "plus the leading judgments on computation. For each, state what it "
+                "is usually cited for and what the file must show to rely on it. "
+                "Matter: $matter_title. Issues already recorded: $issues. "
+                "Grounded only in the supplied corpus sources; where the corpus does "
+                "not cover a point, say so rather than inventing an authority."
+            ),
+        ),
+        StepSpec(
+            key="counterarguments",
+            label="What the insurer will argue",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.COUNTERARGUMENT,
+            query_template=(
+                "Set out the arguments the insurer is most likely to make against this "
+                "claim — contributory negligence, pre-existing condition, inflated "
+                "bills, absence of documents, disability percentage — and how the "
+                "file should answer each. "
+                "Matter: $matter_title. Contradictions: $contradictions. "
+                "Open questions: $open_questions."
+            ),
+        ),
+        StepSpec(
+            key="draft_submissions",
+            label="Claims petition plan",
+            kind=AgentStepKind.AI,
+            task_type=AITaskType.CUSTOM_DRAFTING,
+            query_template=(
+                "Plan the claims petition under s.166 of the Motor Vehicles Act for "
+                "this matter: the parties, the accident and injury narrative, the "
+                "heads of damages with the figures the ledger supports, and the "
+                "documents to annex. Do not draft the full text; give the plan a "
+                "lawyer would approve. "
+                "Matter: $matter_title. Strategy: $strategy."
+            ),
         ),
     ),
 )
@@ -181,6 +341,8 @@ ATTACK_MY_CASE = RecipeSpec(
 RECIPES: dict[AgentRecipe, RecipeSpec] = {
     AgentRecipe.HEARING_PREP: HEARING_PREP,
     AgentRecipe.ATTACK_MY_CASE: ATTACK_MY_CASE,
+    AgentRecipe.MATTER_REVIEW: MATTER_REVIEW,
+    AgentRecipe.MACT_RECOVERY: MACT_RECOVERY,
 }
 
 

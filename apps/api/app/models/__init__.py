@@ -53,7 +53,13 @@ from app.models.intelligence import (
     TimelineEvent,
     TimelineEventSource,
 )
-from app.models.matter import Matter, MatterLanguage, MatterStatus
+from app.models.matter import (
+    Matter,
+    MatterApplication,
+    MatterApplicationStatus,
+    MatterLanguage,
+    MatterStatus,
+)
 from app.models.legal_corpus import (
     AccessMode,
     CitationResolutionStatus,
@@ -116,6 +122,8 @@ __all__ = [
     "Statute",
     "StatuteSection",
     "Matter",
+    "MatterApplication",
+    "MatterApplicationStatus",
     "MatterContradiction",
     "MatterFact",
     "MatterLanguage",
@@ -388,14 +396,14 @@ __all__ += [
 from app.models.evidence import (
     BundleStatus, EvidenceBundle, EvidenceBundleItem, EvidenceExhibit, EvidenceGap, EvidenceIssueLink,
     EvidenceItem, EvidenceKind, EvidenceLinkType, EvidenceReviewStatus, EvidenceStrength, EvidenceWitness,
-    EvidenceWitnessLink, ExhibitStatus, GapStatus, IssueAuthorityLink, IssueAuthorityType, LitigationIssue,
-    WitnessKind, WitnessPrepQuestion, WitnessPrepStatus,
+    EvidenceWitnessLink, ExaminationPhase, ExhibitStatus, GapStatus, IssueAuthorityLink, IssueAuthorityType,
+    LitigationIssue, WitnessKind, WitnessPrepQuestion, WitnessPrepStatus,
 )
 
 __all__ += [
     "BundleStatus", "EvidenceBundle", "EvidenceBundleItem", "EvidenceExhibit", "EvidenceGap", "EvidenceIssueLink",
     "EvidenceItem", "EvidenceKind", "EvidenceLinkType", "EvidenceReviewStatus", "EvidenceStrength", "EvidenceWitness",
-    "EvidenceWitnessLink", "ExhibitStatus", "GapStatus", "IssueAuthorityLink", "IssueAuthorityType",
+    "EvidenceWitnessLink", "ExaminationPhase", "ExhibitStatus", "GapStatus", "IssueAuthorityLink", "IssueAuthorityType",
     "LitigationIssue", "WitnessKind", "WitnessPrepQuestion", "WitnessPrepStatus",
 ]
 
@@ -675,4 +683,90 @@ from app.models.agent import (
 __all__ += [
     "AgentRecipe", "AgentRun", "AgentRunStatus", "AgentStep", "AgentStepKind", "AgentStepStatus",
     "MatterMemory",
+]
+
+from app.models.filing import (
+    FilingArtifact,
+    FilingArtifactKind,
+    FilingPackage,
+    FilingPackageStatus,
+    FilingRequirement,
+    FilingRequirementKind,
+    FilingRequirementStatus,
+)
+
+__all__ += [
+    "FilingArtifact", "FilingArtifactKind", "FilingPackage", "FilingPackageStatus",
+    "FilingRequirement", "FilingRequirementKind", "FilingRequirementStatus",
+]
+
+from app.models.actions import AgentAction, AgentActionStatus, AgentActionType
+
+__all__ += ["AgentAction", "AgentActionStatus", "AgentActionType"]
+
+from app.models.workflow import (
+    WorkflowDefinition,
+    WorkflowStatus,
+    WorkflowStep,
+    WorkflowStepKind,
+)
+
+__all__ += ["WorkflowDefinition", "WorkflowStatus", "WorkflowStep", "WorkflowStepKind"]
+
+from app.models.judges import JudgeCitationAggregate, JudgeProfile, JudgeProfileStatus
+
+__all__ += ["JudgeCitationAggregate", "JudgeProfile", "JudgeProfileStatus"]
+
+from app.models.medical import (
+    DamagesCategory,
+    DamagesLedger,
+    GapSeverity,
+    MedicalChronology,
+    MedicalGap,
+    MedicalInjury,
+    MedicalRecord,
+    MedicalRecordKind,
+    TreatmentLink,
+)
+
+__all__ += [
+    "DamagesCategory",
+    "DamagesLedger",
+    "GapSeverity",
+    "MedicalChronology",
+    "MedicalGap",
+    "MedicalInjury",
+    "MedicalRecord",
+    "MedicalRecordKind",
+    "TreatmentLink",
+]
+
+from app.models.ediscovery import (
+    CodingDecisionValue,
+    DedupeKind,
+    DiscoveryBatch,
+    DiscoveryBatchStatus,
+    DiscoveryClusterDocument,
+    DiscoveryCodingDecision,
+    DiscoveryDedupeCluster,
+    DiscoveryDocKind,
+    DiscoveryDocument,
+    DiscoveryFinding,
+    DiscoveryReviewQueue,
+    FindingKind,
+)
+
+__all__ += [
+    "CodingDecisionValue",
+    "DedupeKind",
+    "DiscoveryBatch",
+    "DiscoveryBatchStatus",
+    "DiscoveryClusterDocument",
+    "DiscoveryCodingDecision",
+    "DiscoveryDedupeCluster",
+    "DiscoveryDocKind",
+    "DiscoveryDocument",
+    "DiscoveryFinding",
+    "DiscoveryReviewQueue",
+    "FindingKind",
 ]

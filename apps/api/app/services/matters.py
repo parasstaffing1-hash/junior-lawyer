@@ -5,11 +5,17 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Document
-from app.models.matter import Matter
+from app.models.matter import Matter, MatterApplication
 from app.models.security import MatterAccessLevel, MatterSecurityProfile
 from app.services.security.context import get_current_actor
 from app.services.security.permissions import decide_matter_access, visible_matter_ids
-from app.schemas.matter import MatterCreate, MatterRead, MatterUpdate
+from app.schemas.matter import (
+    MatterApplicationCreate,
+    MatterApplicationUpdate,
+    MatterCreate,
+    MatterRead,
+    MatterUpdate,
+)
 
 
 async def list_matters(db: AsyncSession, *, limit: int = 50, offset: int = 0) -> list[MatterRead]:
@@ -80,3 +86,67 @@ async def update_matter(db: AsyncSession, matter_id: UUID, payload: MatterUpdate
     await db.commit()
     await db.refresh(matter)
     return matter
+
+
+# --- applications -----------------------------------------------------------
+
+
+async def list_applications(
+    db: AsyncSession, matter_id: UUID, *, limit: int = 100, offset: int = 0
+) -> list[MatterApplication]:
+    await get_matter(db, matter_id)
+    stmt = (
+        select(MatterApplication)
+        .where(MatterApplication.matter_id == matter_id)
+        .order_by(MatterApplication.next_date.is_(None), MatterApplication.next_date, MatterApplication.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list((await db.scalars(stmt)).all())
+
+
+async def create_application(
+    db: AsyncSession, matter_id: UUID, payload: MatterApplicationCreate
+) -> MatterApplication:
+    actor = get_current_actor()
+    if actor is not None:
+        decision = await decide_matter_access(db, actor, matter_id, required=MatterAccessLevel.WORK)
+        if not decision.allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
+    await get_matter(db, matter_id)
+    row = MatterApplication(matter_id=matter_id, **payload.model_dump())
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def update_application(
+    db: AsyncSession, matter_id: UUID, application_id: UUID, payload: MatterApplicationUpdate
+) -> MatterApplication:
+    actor = get_current_actor()
+    row = await db.get(MatterApplication, application_id)
+    if row is None or row.matter_id != matter_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+    if actor is not None:
+        decision = await decide_matter_access(db, actor, matter_id, required=MatterAccessLevel.WORK)
+        if not decision.allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(row, field, value)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def delete_application(db: AsyncSession, matter_id: UUID, application_id: UUID) -> None:
+    actor = get_current_actor()
+    row = await db.get(MatterApplication, application_id)
+    if row is None or row.matter_id != matter_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+    if actor is not None:
+        decision = await decide_matter_access(db, actor, matter_id, required=MatterAccessLevel.WORK)
+        if not decision.allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
+    await db.delete(row)
+    await db.commit()

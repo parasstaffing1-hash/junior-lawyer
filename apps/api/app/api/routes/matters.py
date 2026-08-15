@@ -5,6 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.schemas.matter import (
+    MatterApplicationCreate,
+    MatterApplicationRead,
+    MatterApplicationUpdate,
     MatterCreate,
     MatterPartyCreate,
     MatterPartyRead,
@@ -93,6 +96,56 @@ async def remove_party(
     matter_id: UUID, party_id: UUID, db: AsyncSession = Depends(get_db)
 ) -> None:
     await party_service.remove_party(db, matter_id, party_id)
+
+
+# --- applications ----------------------------------------------------------
+
+
+@router.get("/{matter_id}/applications", response_model=list[MatterApplicationRead])
+async def list_applications(
+    matter_id: UUID,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+) -> list[MatterApplicationRead]:
+    rows = await matter_service.list_applications(db, matter_id, limit=limit, offset=offset)
+    return [MatterApplicationRead.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/{matter_id}/applications",
+    response_model=MatterApplicationRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_application(
+    matter_id: UUID,
+    payload: MatterApplicationCreate,
+    db: AsyncSession = Depends(get_db),
+) -> MatterApplicationRead:
+    return MatterApplicationRead.model_validate(
+        await matter_service.create_application(db, matter_id, payload)
+    )
+
+
+@router.patch(
+    "/{matter_id}/applications/{application_id}", response_model=MatterApplicationRead
+)
+async def update_application(
+    matter_id: UUID,
+    application_id: UUID,
+    payload: MatterApplicationUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> MatterApplicationRead:
+    return MatterApplicationRead.model_validate(
+        await matter_service.update_application(db, matter_id, application_id, payload)
+    )
+
+
+@router.delete("/{matter_id}/applications/{application_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_application(
+    matter_id: UUID, application_id: UUID, db: AsyncSession = Depends(get_db)
+) -> None:
+    await matter_service.delete_application(db, matter_id, application_id)
 
 
 @router.get("/parties/screen", response_model=PartyConflictReport)

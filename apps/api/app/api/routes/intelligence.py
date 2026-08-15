@@ -17,13 +17,18 @@ from app.schemas.intelligence import (
     FactRead,
     FactUpdate,
     IntelligenceSummaryRead,
+    JudgeCitationAggregateRead,
+    JudgeProfileCreate,
+    JudgeProfileRead,
     RebuildResultRead,
     ReviewItemRead,
     ReviewItemUpdate,
     StatementRead,
     TimelineEventRead,
 )
-from app.services.intelligence import service
+from app.services.intelligence import judges, service
+from app.services.security.context import ActorContext
+from app.services.security.dependencies import require_actor
 
 router = APIRouter(tags=["matter-intelligence"])
 
@@ -127,3 +132,47 @@ async def update_review_item(
     db: AsyncSession = Depends(get_db),
 ) -> ReviewItemRead:
     return await service.update_review_status(db, review_id, payload.status)
+
+
+# --- Judge & court intelligence -----------------------------------------
+
+
+@router.post("/judges/profiles", response_model=JudgeProfileRead)
+async def build_judge_profile(
+    payload: JudgeProfileCreate,
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+) -> JudgeProfileRead:
+    return await judges.build_profile(
+        db, actor, name=payload.name, court_name=payload.court_name
+    )
+
+
+@router.get("/judges/profiles", response_model=list[JudgeProfileRead])
+async def list_judge_profiles(
+    limit: int = Query(100, ge=1, le=500),
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+) -> list[JudgeProfileRead]:
+    return await judges.list_profiles(db, actor, limit=limit)
+
+
+@router.get("/judges/profiles/{profile_id}", response_model=JudgeProfileRead)
+async def get_judge_profile(
+    profile_id: UUID,
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+) -> JudgeProfileRead:
+    return await judges.get_profile(db, actor, profile_id)
+
+
+@router.get(
+    "/judges/profiles/{profile_id}/citations",
+    response_model=list[JudgeCitationAggregateRead],
+)
+async def list_judge_citations(
+    profile_id: UUID,
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+) -> list[JudgeCitationAggregateRead]:
+    return await judges.profile_citations(db, actor, profile_id)

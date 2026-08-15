@@ -17,6 +17,13 @@ async def require_actor(
     if actor:
         return actor
     token = request.cookies.get(settings.security_session_cookie_name, "")
+    if not token:
+        # Session bridge for non-browser clients (the Word add-in task pane):
+        # the same raw session token carried as a bearer header. Hashed at rest
+        # like the cookie, revocable by logging out, no separate token table.
+        authorization = request.headers.get("authorization", "")
+        if authorization.lower().startswith("bearer "):
+            token = authorization[7:].strip()
     authenticated = await authenticate_session(db, token)
     if not authenticated:
         raise HTTPException(status_code=401, detail="Authentication required")

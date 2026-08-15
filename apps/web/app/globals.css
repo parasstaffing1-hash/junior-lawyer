@@ -2192,6 +2192,7 @@ a.tool-card:hover { border-color: #cfd8d2; box-shadow: var(--shadow); }
 /* Junior Lawyer Agent ------------------------------------------------------ */
 .agent-launch { margin-bottom: 18px; }
 .agent-launch-body { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; padding: 16px 20px 18px; }
+.agent-recipe-description { margin: 0 20px 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .agent-launch-body .tool-field { min-width: 260px; flex: 1; }
 .agent-launch-body select { height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 0 10px; font-size: 12px; width: 100%; }
 .agent-error { margin: 0 20px 16px; color: #95514c; font-size: 12px; font-weight: 620; }

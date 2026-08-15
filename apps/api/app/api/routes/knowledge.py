@@ -16,6 +16,7 @@ from app.schemas.knowledge import (
     ResearchCollectionItemCreate, ResearchCollectionItemRead, ResearchCollectionRead,
 )
 from app.services.knowledge import service
+from app.services.knowledge import similarity as similarity_service
 from app.services.security.context import ActorContext
 from app.services.security.dependencies import require_actor
 from app.services.security.permissions import decide_matter_access
@@ -30,6 +31,18 @@ async def _safe_asset_read(db: AsyncSession, actor: ActorContext, row) -> Knowle
         if not decision.allowed:
             out = out.model_copy(update={"source_matter_id": None})
     return out
+
+
+@router.get("/similar/{matter_id}")
+async def similar_matters(
+    matter_id: UUID,
+    limit: int = Query(default=10, ge=1, le=50),
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+):
+    """The firm's other matters ranked by recorded substance — prior drafts,
+    successful arguments, adverse outcomes. Scoped to the organization."""
+    return await similarity_service.find_similar_matters(db, actor, matter_id, limit=limit)
 
 
 @router.get("/dashboard", response_model=KnowledgeDashboard)

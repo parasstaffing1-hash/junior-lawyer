@@ -1,9 +1,15 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.matter import MatterLanguage, MatterStatus, PartyKind, PartyRole
+from app.models.matter import (
+    MatterApplicationStatus,
+    MatterLanguage,
+    MatterStatus,
+    PartyKind,
+    PartyRole,
+)
 
 
 class MatterBase(BaseModel):
@@ -106,3 +112,40 @@ class PartyConflictReport(BaseModel):
     # True when the name appears on the other side of any matter — the case
     # that actually blocks an engagement.
     opposing_hit: bool = False
+
+
+class MatterApplicationBase(BaseModel):
+    application_type: str = Field(min_length=2, max_length=160)
+    title: str = Field(min_length=2, max_length=350)
+    filed_on: date | None = None
+    status: MatterApplicationStatus = MatterApplicationStatus.FILED
+    relief_sought: str | None = None
+    next_date: date | None = None
+    court_name: str | None = Field(default=None, max_length=300)
+    source_document_id: UUID | None = None
+    notes: str | None = None
+
+
+class MatterApplicationCreate(MatterApplicationBase):
+    pass
+
+
+class MatterApplicationUpdate(BaseModel):
+    application_type: str | None = Field(default=None, min_length=2, max_length=160)
+    title: str | None = Field(default=None, min_length=2, max_length=350)
+    filed_on: date | None = None
+    status: MatterApplicationStatus | None = None
+    relief_sought: str | None = None
+    next_date: date | None = None
+    court_name: str | None = Field(default=None, max_length=300)
+    source_document_id: UUID | None = None
+    notes: str | None = None
+
+
+class MatterApplicationRead(MatterApplicationBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    matter_id: UUID
+    created_at: datetime
+    updated_at: datetime

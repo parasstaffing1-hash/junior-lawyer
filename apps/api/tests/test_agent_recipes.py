@@ -87,14 +87,24 @@ async def make_weak_matter(db: AsyncSession, actor: ActorContext) -> Matter:
     return matter
 
 
-def test_both_recipes_are_registered_and_described() -> None:
+def test_all_recipes_are_registered_and_described() -> None:
     listed = {item["recipe"]: item for item in agent_service.list_recipes()}
-    assert set(listed) == {AgentRecipe.HEARING_PREP, AgentRecipe.ATTACK_MY_CASE}
+    assert set(listed) == {
+        AgentRecipe.HEARING_PREP,
+        AgentRecipe.ATTACK_MY_CASE,
+        AgentRecipe.MATTER_REVIEW,
+        AgentRecipe.MACT_RECOVERY,
+    }
 
     attack = listed[AgentRecipe.ATTACK_MY_CASE]
-    assert attack["step_count"] == 5
-    # Three deterministic steps give the attack its spine with AI switched off.
-    assert attack["deterministic_step_count"] == 3
+    # Spine (3 deterministic) + adverse authorities + counterarguments + attack
+    # note + authorities bundle.
+    assert attack["step_count"] == 7
+    assert attack["deterministic_step_count"] == 4
+
+    review = listed[AgentRecipe.MATTER_REVIEW]
+    assert review["step_count"] == 12
+    assert review["deterministic_step_count"] == 9
 
 
 def test_the_attack_recipe_leads_with_the_deterministic_spine() -> None:
@@ -102,9 +112,14 @@ def test_the_attack_recipe_leads_with_the_deterministic_spine() -> None:
     kinds = [step.kind for step in spec.steps]
     assert kinds[:3] == [AgentStepKind.DETERMINISTIC] * 3
     assert [step.key for step in spec.steps[:3]] == ["matter_brief", "limitation", "standing"]
-    # The AI half reuses the existing counterargument engine.
-    assert spec.steps[3].task_type.value == "counterargument"
-    assert spec.steps[4].tools == ("limitation_period", "legal_deadline", "claim_interest", "court_fee")
+    # The AI half reuses the existing counterargument engine, plus the adverse-
+    # authorities research step that feeds it.
+    keys = [step.key for step in spec.steps]
+    assert keys[3] == "adverse_authorities"
+    assert spec.steps[4].task_type.value == "counterargument"
+    assert spec.steps[5].tools == ("limitation_period", "legal_deadline", "claim_interest", "court_fee")
+    # The bundle closes the recipe deterministically: what we can defend with.
+    assert keys[-1] == "authorities_bundle"
 
 
 async def test_an_attack_run_works_with_no_provider_and_says_so(db: AsyncSession, monkeypatch) -> None:
@@ -133,6 +148,38 @@ async def test_an_attack_run_works_with_no_provider_and_says_so(db: AsyncSession
     assert standing.output_json["weak_issues"][0]["code"] == "lim"
 
     # The AI half was skipped with a reason a lawyer can read.
-    for key in ("counterarguments", "attack_note"):
+    for key in ("adverse_authorities", "counterarguments", "attack_note"):
         assert by_key[key].status is AgentStepStatus.SKIPPED
         assert "No AI provider is configured" in by_key[key].note
+
+    # The deterministic authorities bundle still runs with AI off.
+    assert by_key["authorities_bundle"].status is AgentStepStatus.COMPLETED
+
+
+async def test_planning_mode_validates_against_the_catalogue(db: AsyncSession, monkeypatch) -> None:
+    """A planned run accepts only step keys the catalogue knows, and executes
+    them in the proposed order."""
+    from app.core.config import settings as live_settings
+
+    monkeypatch.setattr(live_settings, "ai_enabled", False)
+    actor = await make_actor(db)
+    matter = await make_weak_matter(db, actor)
+
+    with pytest.raises(Exception):
+        await agent_service.start_run(
+            db, matter.id, AgentRecipe.PLANNED, plan=["not_a_step"]
+        )
+
+    run = await agent_service.start_run(
+        db, matter.id, AgentRecipe.PLANNED, plan=["matter_brief", "limitation"]
+    )
+    assert run.status is AgentRunStatus.AWAITING_APPROVAL
+    assert run.plan_json == ["matter_brief", "limitation"]
+    assert [step.step_key for step in run.steps] == ["matter_brief", "limitation"]
+    assert all(step.status is AgentStepStatus.COMPLETED for step in run.steps)
+
+    # The deterministic fallback planner always proposes a valid plan.
+    proposal = await agent_service.propose_plan(db, matter.id, "Is the claim still alive?")
+    assert proposal["proposed_by"] == "deterministic-fallback"
+    assert proposal["plan"]
+    assert all(key in agent_service.STEP_CATALOGUE_BY_KEY for key in proposal["plan"])  # type: ignore[attr-defined]

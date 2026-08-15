@@ -75,6 +75,15 @@ class WitnessPrepStatus(StrEnum):
     USED = "used"
 
 
+class ExaminationPhase(StrEnum):
+    """The three statutory phases of Indian witness examination (s.138,
+    Evidence Act, 1872). Question_type values on WitnessPrepQuestion use these."""
+
+    EXAMINATION_IN_CHIEF = "examination-in-chief"
+    CROSS = "cross"
+    RE_EXAMINATION = "re-examination"
+
+
 class IssueAuthorityType(StrEnum):
     """Kinds of authority that can be tied to a litigation issue.
 

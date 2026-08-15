@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from uuid import UUID
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.schemas.evidence import (
     IssueCreate, IssueLinkCreate, IssueLinkRead, IssueRead, IssueStandingRead, PrepQuestionCreate,
     PrepQuestionRead, WitnessCreate, WitnessLinkCreate, WitnessLinkRead, WitnessRead,
 )
+from app.services.evidence import examination as examination_service
 from app.services.evidence import service
 from app.services.evidence import standing as standing_service
 from app.services.security.context import ActorContext
@@ -120,9 +121,29 @@ async def add_prep(witness_id:UUID,payload:PrepQuestionCreate,actor:ActorContext
 
 @router.post("/witnesses/{witness_id}/prep/generate",response_model=list[PrepQuestionRead])
 async def generate_prep(witness_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
-    return [PrepQuestionRead.model_validate(r) for r in await service.generate_prep_questions(db,actor,witness_id)]
+    return [PrepQuestionRead.model_validate(r) for r in await service.generate_prep_questions(db,actor,witness_id)]@router.post("/witnesses/{witness_id}/examination")
+async def build_examination(
+    witness_id: UUID,
+    phase: str = Query(default="all", pattern="^(all|examination-in-chief|cross|re-examination)$"),
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+):
+    """Deterministic question tree for the witness in one examination phase.
+    Rebuilds from the recorded file; nothing is persisted or invented."""
+    return await examination_service.build_examination_plan(db, actor, witness_id, phase=phase)
 
-@router.get("/matters/{matter_id}/bundles",response_model=list[BundleRead])
+
+@router.get("/witnesses/{witness_id}/examination")
+async def get_examination(
+    witness_id: UUID,
+    actor: ActorContext = Depends(require_actor),
+    db: AsyncSession = Depends(get_db),
+):
+    """The full examination plan across all three phases."""
+    return await examination_service.list_examination_plans(db, actor, witness_id)
+
+
+@router.get("/matters/{matter_id}/bundles", response_model=list[BundleRead])
 async def bundles(matter_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
     return [BundleRead.model_validate(r) for r in await service.list_bundles(db,actor,matter_id)]
 

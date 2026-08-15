@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Junior Lawyer</title>
+  <link rel="stylesheet" href="office.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Junior Lawyer</h1>
+    <p class="subtitle">Draft, research and verify with your matter file.</p>
+  </header>
+
+  <main>
+    <section id="setup" class="card">
+      <h2>Connect</h2>
+      <label for="api-base">API base URL</label>
+      <input id="api-base" type="text" value="https://localhost:8000" />
+      <label for="session-token">
+        Session token
+        <span class="hint">(paste the <code>jl_session</code> cookie value from your browser — Settings &rarr; DevTools &rarr; Application &rarr; Cookies)</span>
+      </label>
+      <input id="session-token" type="password" placeholder="jl_session cookie value" />
+      <button id="save-settings" class="primary">Save connection</button>
+      <p id="status" class="status" hidden></p>
+    </section>
+
+    <section id="workspace" class="card" hidden>
+      <label for="matter">Matter</label>
+      <select id="matter"><option value="">— pick a matter —</option></select>
+
+      <h2>Commands</h2>
+      <div class="commands">
+        <button data-command="research">Research</button>
+        <button data-command="find-authority">Find authority</button>
+        <button data-command="verify-citation">Verify citation</button>
+        <button data-command="find-evidence">Find evidence</button>
+        <button data-command="rewrite">Rewrite</button>
+        <button data-command="draft-clause">Draft clause</button>
+        <button data-command="improve-argument">Improve argument</button>
+        <button data-command="counterargument">Counterargument</button>
+        <button data-command="check-draft">Check draft</button>
+        <button data-command="generate-toa">Generate TOA</button>
+        <button data-command="redline" class="secondary">Redline (track changes)</button>
+      </div>
+
+      <div id="result" class="result" hidden>
+        <h2>Result</h2>
+        <pre id="result-text"></pre>
+        <div class="result-actions">
+          <button id="insert-result" class="primary">Insert at cursor</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="taskpane.js"></script>
+</body>
+</html>
