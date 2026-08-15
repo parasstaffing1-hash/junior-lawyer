@@ -107,8 +107,16 @@ def test_the_attack_recipe_leads_with_the_deterministic_spine() -> None:
     assert spec.steps[4].tools == ("limitation_period", "legal_deadline", "claim_interest", "court_fee")
 
 
-async def test_an_attack_run_works_with_no_provider_and_says_so(db: AsyncSession) -> None:
+async def test_an_attack_run_works_with_no_provider_and_says_so(db: AsyncSession, monkeypatch) -> None:
     """AI off is a report with its AI half honestly missing, not a crash."""
+    # Whatever this machine's .env says, this run must see no provider at all.
+    from app.core.config import settings as live_settings
+
+    monkeypatch.setattr(live_settings, "ai_enabled", False)
+    monkeypatch.setattr(live_settings, "ai_local_enabled", False)
+    monkeypatch.setattr(live_settings, "ai_remote_enabled", False)
+    monkeypatch.setattr(live_settings, "ai_remote_api_key", None)
+
     actor = await make_actor(db)
     matter = await make_weak_matter(db, actor)
 

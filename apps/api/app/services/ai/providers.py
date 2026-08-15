@@ -27,11 +27,15 @@ class _TransientProviderError(RuntimeError):
 @dataclass(slots=True)
 class ProviderToolCall:
     """A function call the model asked for. Arguments arrive as JSON text and are
-    parsed before the handler sees them."""
+    parsed before the handler sees them. `extra_content` carries provider-
+    specific fields that must be echoed back unchanged in the next round — for
+    Gemini that is the `thought_signature` that binds a function call to its
+    reasoning, without which the API rejects the assistant turn."""
 
     id: str
     name: str
     arguments: dict
+    extra_content: dict = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -61,6 +65,7 @@ class AIProvider(Protocol):
         user: str,
         max_output_tokens: int,
         tools: list[dict] | None = None,
+        history: list[dict] | None = None,
     ) -> ProviderResponse: ...
 
 
@@ -114,6 +119,7 @@ class OpenAICompatibleProvider:
         user: str,
         max_output_tokens: int,
         tools: list[dict] | None = None,
+        history: list[dict] | None = None,
     ) -> ProviderResponse:
         credentials = self._credentials
         budget = min(len(credentials) + 1, self.MAX_ATTEMPTS)
@@ -126,6 +132,7 @@ class OpenAICompatibleProvider:
                     user=user,
                     max_output_tokens=max_output_tokens,
                     tools=tools,
+                    history=history,
                     api_key=credentials[index],
                     credential_index=index,
                 )
@@ -144,15 +151,21 @@ class OpenAICompatibleProvider:
         user: str,
         max_output_tokens: int,
         tools: list[dict] | None,
+        history: list[dict] | None,
         api_key: str | None,
         credential_index: int,
     ) -> ProviderResponse:
+        messages: list[dict] = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+        if history:
+            # Prior rounds' assistant tool_calls and role:"tool" results; the
+            # model needs them to know its earlier calls were answered.
+            messages.extend(history)
         body_payload: dict = {
             "model": self.model_name,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+            "messages": messages,
             "temperature": 0.1,
             "max_tokens": max_output_tokens,
         }
@@ -235,6 +248,7 @@ class OpenAICompatibleProvider:
         user: str,
         max_output_tokens: int,
         tools: list[dict] | None = None,
+        history: list[dict] | None = None,
     ) -> ProviderResponse:
         return await asyncio.to_thread(
             self._sync_complete,
@@ -242,6 +256,7 @@ class OpenAICompatibleProvider:
             user=user,
             max_output_tokens=max_output_tokens,
             tools=tools,
+            history=history,
         )
 
 
@@ -266,6 +281,7 @@ class StaticProvider:
         self.response = response or ""
         self.script = list(script or [])
         self.round_user_text: list[str] = []
+        self.round_history: list[list[dict]] = []
 
     async def complete(
         self,
@@ -274,8 +290,10 @@ class StaticProvider:
         user: str,
         max_output_tokens: int,
         tools: list[dict] | None = None,
+        history: list[dict] | None = None,
     ) -> ProviderResponse:
         self.round_user_text.append(user)
+        self.round_history.append(list(history or []))
         if self.script:
             return self.script.pop(0)
         return ProviderResponse(
@@ -313,6 +331,7 @@ def _parse_tool_calls(raw: object) -> list[ProviderToolCall] | None:
                 id=str(item.get("id") or ""),
                 name=str(function.get("name") or ""),
                 arguments=arguments,
+                extra_content=item.get("extra_content") if isinstance(item.get("extra_content"), dict) else {},
             )
         )
     return calls or None

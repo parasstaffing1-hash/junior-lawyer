@@ -145,9 +145,14 @@ async def test_a_tool_call_is_executed_and_fed_back_to_the_model(db) -> None:
     # The engine's result was recorded on the run for a reviewer to see.
     assert run.tool_calls_json[0]["name"] == "limitation_period"
     assert run.tool_calls_json[0]["result"]["final_expiry_date"] == "2026-09-18"
-    # And fed back to the model in the second round, verbatim.
-    assert "[limitation_period]" in provider.round_user_text[1]
-    assert "2026-09-18" in provider.round_user_text[1]
+    # And fed back to the model as a real role:"tool" message bound to the
+    # assistant turn's tool_calls — the shape OpenAI-compatible APIs expect.
+    history = provider.round_history[1]
+    assistant = next(message for message in history if message["role"] == "assistant")
+    tool = next(message for message in history if message["role"] == "tool")
+    assert assistant["tool_calls"][0]["function"]["name"] == "limitation_period"
+    assert tool["tool_call_id"] == "call_1"
+    assert "2026-09-18" in tool["content"]
 
 
 async def test_an_unknown_tool_is_recorded_without_killing_the_round(db) -> None:
@@ -228,6 +233,8 @@ async def test_an_approval_required_tool_is_held_not_executed(db) -> None:
     assert run.status.value == "completed"
     assert run.tool_calls_json[0]["status"] == "awaiting_approval"
     assert "result" not in run.tool_calls_json[0]
-    # The model was told the tool did not run.
-    assert "not executed" in provider.round_user_text[1]
-    assert "live_case_search" in provider.round_user_text[1]
+    # The model was told, in a tool message, that the tool did not run.
+    history = provider.round_history[1]
+    tool = next(message for message in history if message["role"] == "tool")
+    assert "not executed" in tool["content"]
+    assert "live_case_search" in tool["content"]

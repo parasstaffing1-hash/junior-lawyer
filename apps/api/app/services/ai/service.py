@@ -163,25 +163,45 @@ async def _complete_with_tools(
 ) -> ProviderResponse:
     """Calls the provider, executing any deterministic tool calls the model requests.
 
-    Tool results are fed back into the user text: the engine computes, the
-    model summarises. The loop stops when the model answers without asking for
-    a tool, or after MAX_TOOL_ROUNDS rounds.
+    Tool results are fed back as real `role:"tool"` messages bound to the
+    assistant turn's `tool_calls` — the shape OpenAI-compatible APIs (and the
+    model itself) expect. The loop stops when the model answers without asking
+    for a tool, or after MAX_TOOL_ROUNDS rounds.
     """
-    current_prompt = prompt
-    for _ in range(MAX_TOOL_ROUNDS):
+    history: list[dict] = []
+    if tool_schemas:
+        system = system + (
+            "\n\nWhen you request a tool, the engine computes the figure and its "
+            "output arrives in a tool message. Quote that output exactly; never "
+            "recompute or re-derive it yourself."
+        )
+    for round_index in range(MAX_TOOL_ROUNDS):
         result = await provider.complete(
             system=system,
-            user=current_prompt,
+            user=prompt,
             max_output_tokens=max_output_tokens,
             tools=tool_schemas,
+            history=history or None,
         )
         if not result.tool_calls:
             return result
-        tool_outputs: list[str] = []
-        for call in result.tool_calls:
+        assistant_calls: list[dict] = []
+        tool_messages: list[dict] = []
+        for call_index, call in enumerate(result.tool_calls):
+            call_id = call.id or f"call_{round_index}_{call_index}"
+            assistant_call: dict = {
+                "id": call_id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": json.dumps(call.arguments)},
+            }
+            if call.extra_content:
+                # Gemini requires its thought_signature to come back unchanged.
+                assistant_call["extra_content"] = call.extra_content
+            assistant_calls.append(assistant_call)
             spec = tool_map.get(call.name)
             if spec is None:
                 entry: dict = {"name": call.name, "arguments": call.arguments, "error": f"Unknown tool: {call.name}"}
+                message = f"[{call.name}] error: unknown tool"
             elif spec.requires_approval:
                 # The OLAW-style gate: the model may propose an external or
                 # side-effecting tool, but it never runs it. The run records
@@ -192,26 +212,23 @@ async def _complete_with_tools(
                     "status": "awaiting_approval",
                     "note": "Not executed: this tool requires lawyer approval.",
                 }
-                tool_log.append(entry)
-                tool_outputs.append(
+                message = (
                     f"[{call.name} not executed] The tool requires lawyer approval and was not "
                     "run. Do not present its output as fact; say the figure needs lawyer approval."
                 )
-                continue
             else:
                 try:
                     entry = {"name": call.name, "arguments": call.arguments, "result": spec.handler(call.arguments)}
                 except Exception as exc:  # noqa: BLE001 - recorded on the run; the model still gets a message
                     entry = {"name": call.name, "arguments": call.arguments, "error": f"{type(exc).__name__}: {exc}"}
+                if "result" in entry:
+                    message = json.dumps(entry["result"])
+                else:
+                    message = f"[{call.name}] error: {entry.get('error')}"
             tool_log.append(entry)
-            body = entry.get("result") if "result" in entry else entry.get("error")
-            tool_outputs.append(f"[{entry['name']}] {json.dumps(body)}")
-        current_prompt = (
-            f"{prompt}\n\n"
-            "You called the tools above to get exact figures. The engine outputs "
-            "follow. Quote them; do not recompute them.\n"
-            + "\n".join(tool_outputs)
-        )
+            tool_messages.append({"role": "tool", "tool_call_id": call_id, "content": message})
+        history.append({"role": "assistant", "content": None, "tool_calls": assistant_calls})
+        history.extend(tool_messages)
     raise RuntimeError(f"Model kept requesting tools after {MAX_TOOL_ROUNDS} rounds; stopping.")
 
 
