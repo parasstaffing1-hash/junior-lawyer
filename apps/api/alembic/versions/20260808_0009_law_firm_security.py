@@ -354,7 +354,11 @@ def upgrade() -> None:
     with op.batch_alter_table('legal_sources', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_legal_sources_code'))
         batch_op.create_index(batch_op.f('ix_legal_sources_code'), ['code'], unique=False)
-        batch_op.create_unique_constraint(batch_op.f('uq_legal_sources_code'), ['code'])
+        # NOTE: no create_unique_constraint here. Migration 0003 already
+        # created uq_legal_sources_code in the CREATE TABLE, so re-adding it
+        # is a duplicate on Postgres (constraint names are schema-wide there;
+        # SQLite batch-recreate silently tolerated it). The block below drops
+        # it and converts to the ORM's unique index representation.
 
     with op.batch_alter_table('counterparty_contract_reviews', schema=None) as batch_op:
         batch_op.add_column(sa.Column('organization_id', sa.Uuid(), nullable=True))
