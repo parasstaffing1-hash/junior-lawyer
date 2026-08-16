@@ -152,6 +152,7 @@ MATTER_REVIEW = RecipeSpec(
                 "Grounded only in the supplied corpus sources; where the corpus "
                 "does not cover a point, say so rather than inventing an authority."
             ),
+            tools=("limitation_period", "legal_deadline", "claim_interest", "court_fee"),
         ),
         StepSpec(
             key="adverse_authorities",
@@ -163,8 +164,11 @@ MATTER_REVIEW = RecipeSpec(
                 "matter's position on each recorded issue — the adverse precedent. "
                 "For each, give the point it stands for and the answer or "
                 "distinction the file can make. "
-                "Matter: $matter_title. Issues: $issues. Contradictions: $contradictions."
+                "Matter: $matter_title. Issues: $issues. Contradictions: $contradictions. "
+                "Where a point turns on a period, limitation or money figure, "
+                "compute it with the supplied tools rather than estimating."
             ),
+            tools=("limitation_period", "legal_deadline", "claim_interest", "court_fee"),
         ),
         StepSpec(
             key="draft_submissions",
@@ -302,9 +306,16 @@ MACT_RECOVERY = RecipeSpec(
                 "plus the leading judgments on computation. For each, state what it "
                 "is usually cited for and what the file must show to rely on it. "
                 "Matter: $matter_title. Issues already recorded: $issues. "
+                "Where a point turns on a period, limitation or money figure, "
+                "compute it with the supplied tools rather than estimating. For "
+                "the s.166(3) six-month window, call the limitation_period tool "
+                "with trigger_date = the accident date recorded in the issue, "
+                "period_value = 6, period_unit = months; do not compute the "
+                "deadline yourself. Quote the engine's final_expiry_date exactly. "
                 "Grounded only in the supplied corpus sources; where the corpus does "
                 "not cover a point, say so rather than inventing an authority."
             ),
+            tools=("limitation_period", "legal_deadline", "claim_interest", "court_fee"),
         ),
         StepSpec(
             key="counterarguments",
@@ -317,7 +328,10 @@ MACT_RECOVERY = RecipeSpec(
                 "bills, absence of documents, disability percentage — and how the "
                 "file should answer each. "
                 "Matter: $matter_title. Contradictions: $contradictions. "
-                "Open questions: $open_questions."
+                "Open questions: $open_questions. "
+                "Where an argument turns on a date or amount, compute the figure "
+                "with the supplied tools (limitation_period, legal_deadline, "
+                "claim_interest, court_fee) and quote the engine's output exactly."
             ),
         ),
         StepSpec(
