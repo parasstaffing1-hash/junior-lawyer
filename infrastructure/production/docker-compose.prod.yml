@@ -34,7 +34,9 @@ x-api-env: &api-env
 
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    # Pinned by digest (2026-08-16); override POSTGRES_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73}
     restart: unless-stopped
     environment:
       POSTGRES_DB: junior_lawyer
@@ -50,7 +52,9 @@ services:
     networks: [backend]
 
   minio:
-    image: ${MINIO_IMAGE:-minio/minio:latest}
+    # Pinned by digest (2026-08-16); override MINIO_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${MINIO_IMAGE:-minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e}
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -61,7 +65,9 @@ services:
     networks: [backend]
 
   minio-init:
-    image: ${MINIO_MC_IMAGE:-minio/mc:latest}
+    # Pinned by digest (2026-08-16); override MINIO_MC_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${MINIO_MC_IMAGE:-minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727}
     depends_on:
       minio:
         condition: service_started

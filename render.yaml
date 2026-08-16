@@ -7,8 +7,14 @@ services:
     env: docker
     rootDir: apps/api
     dockerfilePath: ./Dockerfile.production
-    plan: free
-    healthCheckPath: /api/v1/health/liveness
+    # Production requires a paid plan: free instances sleep and cold-start,
+    # which breaks the approval-gate guarantee that a lawyer can always reach
+    # pending actions. Do not drop this back to `free`.
+    plan: starter
+    # The health router is mounted at the root (not under /api/v1); /health/live
+    # is the liveness probe. The previous value (/api/v1/health/liveness) does
+    # not exist and would fail Render's health checks.
+    healthCheckPath: /health/live
     envVars:
       # Database connection (Will be configured securely in dashboard)
       - key: DATABASE_URL
@@ -45,8 +51,11 @@ services:
       - key: DEBUG
         value: false
       - key: FRONTEND_ORIGINS
-        # Replace with your actual frontend Render URL after deployment
-        value: https://junior-lawyer-web.onrender.com
+        # Not a secret, but it is unknowable until the first deploy: set it in
+        # the dashboard to the deployed web service's URL exactly (no trailing
+        # slash). A wrong value here silently blocks every browser session via
+        # CORS, so it must be verified after deploy, not guessed before it.
+        sync: false
 
   # ==========================================
   # Frontend Web Service (Next.js)
@@ -57,9 +66,11 @@ services:
     rootDir: apps/web
     buildCommand: npm install && npm run build
     startCommand: npm start
-    plan: free
+    # Paid plan: see the API service comment — free instances sleep.
+    plan: starter
     envVars:
-      # Next.js will automatically detect this during build
+      # Baked into the web bundle at build time; must be the deployed API
+      # service's public URL. Verify it matches after the first deploy.
       - key: NEXT_PUBLIC_API_URL
         value: https://junior-lawyer-api.onrender.com
       - key: NODE_ENV
