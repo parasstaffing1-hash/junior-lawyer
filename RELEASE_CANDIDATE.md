@@ -1,4 +1,4 @@
-> **Batch 29 status:** This document describes the historical Batch-28 RC1 control plane. Case Lookup + Legal Remedy Analysis was added afterward, so RC1 is superseded. Current code is `0.29.0-rc.1` / `20260808_0028`; rerun all RC evidence before pilot use.
+> **Batch 30 status:** This document describes the historical Batch-28 RC1 control plane. Case Lookup + Legal Remedy Analysis and the build-plan items 1–12 were added afterward, so RC1 is superseded. Current code is `0.30.0-rc.1` / `20260815_0046`; the production-hardening campaign ran a fresh RC validation locally (see `validation-evidence/` and `RELEASE.md`), and `rc_ready` remains `false` until staging deployment with workers, a human accessibility pass and `/validation` sign-off.
 
 # AI Junior Lawyer — Release Candidate 1
 
@@ -41,4 +41,4 @@ RC1 is lawyer-supervised software. It does not remove professional review obliga
 
 ## Superseded by Batch 29 feature change
 
-Batch 28 RC1 evidence was created before Case Lookup + Legal Remedy Analysis. The current code version is `0.29.0-rc.1` at database revision `20260808_0028`. Treat prior RC1 evidence as historical only. A new validation campaign must include the `case_lookup_remedy_e2e` critical scenario and a required pilot check confirming that every active remedy rule pack has been lawyer-reviewed with verified authority.
+Batch 28 RC1 evidence was created before Case Lookup + Legal Remedy Analysis and the build-plan items 1–12. The current code version is `0.30.0-rc.1` at database revision `20260815_0046`. Treat prior RC1 evidence as historical only. A validation campaign must include the `case_lookup_remedy_e2e` critical scenario and a required pilot check confirming that every active remedy rule pack has been lawyer-reviewed with verified authority; the 2026-08-16 campaign (see `validation-evidence/`) covers this, and `rc_ready` remains `false` pending staging deployment, workers, a human accessibility pass and `/validation` sign-off.

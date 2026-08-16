@@ -19,16 +19,27 @@
 - Saved/cache lookup and normalized official-case imports are implemented. Live District Court/High Court/Supreme Court retrieval still depends on an approved connector or a user-assisted official-source flow where the court service requires verification/CAPTCHA. The product does not bypass CAPTCHA.
 - Legal Remedy Analysis does not ship made-up generic Indian limitation periods as active law. Active results require lawyer-reviewed, verified jurisdiction rule packs with verified authorities. The included remedy-pack file is deliberately a draft template.
 - A deterministic deadline is only computed when a verified rule supplies an explicit trigger and period and the case record contains the trigger date. Exclusions, condonation, alternate-remedy doctrine, appealability/revisionability, court-specific practice and latest binding precedent remain lawyer-review items.
-- Batch 28 RC evidence predates Batch 29. A new staging/security/recovery/load/E2E RC campaign is required before pilot-ready status can be claimed.
+- Batch 28 RC evidence predates Batch 29. A new staging/security/recovery/load/E2E RC campaign was run locally (2026-08-16, see `validation-evidence/phase4-rc-validation-campaign.md`) and is honestly scored: `rc_ready` remains `false` until the campaign is repeated against a deployed TLS/S3 staging host with workers and a human accessibility pass.
 
-## Build Plan · Items 5–12 (2026-08-16)
+## Build Plan · Items 5–12 (2026-08-16, hardened 2026-08-16)
 
-The deterministic-first build plan (agent chain, attack/counterargument, witness examination, filing readiness + Draft Trust Score, approve-gated actions, workflow builder, firm knowledge, judge intelligence, medical vertical, eDiscovery, Word add-in) is implemented and green (893 passed, 3 skipped). These are the honest gaps between implemented and production-ready:
+The deterministic-first build plan (agent chain, attack/counterargument, witness examination, filing readiness + Draft Trust Score, approve-gated actions, workflow builder, firm knowledge, judge intelligence, medical vertical, eDiscovery, Word add-in) is implemented and green (895 passed, 3 skipped). Production-hardening phases 0–4 closed the following gaps; the remainder are the honest gaps between implemented and production-ready:
 
-- eDiscovery's heavy ingestion is a text-input pipeline. PST/MSG parsing, OCR fallback, and 1,400+ file-type extraction require the Tika-equivalent workers behind the existing jobs queue — the "scale" step, not the scaffold.
+**Closed by the hardening campaign**
+
+- The AI tool loop is verified live against real providers **end-to-end**: `matter_review` and `mact_recovery` both ran against a live model with AI steps in COMPLETED (not SKIPPED), including a captured `limitation_period` tool round-trip, terminating at AWAITING_APPROVAL with nothing auto-executed. `MAX_TOOL_ROUNDS = 4` proved sufficient for the real workloads observed.
+- The 0038–0046 alembic chain is now applied to a **real PostgreSQL 16.14** database: single head (`20260815_0046`), 282 tables, and a full downgrade-through-0038/upgrade round-trip verified. The chain also exposed and fixed a Postgres-only bug (0009 duplicate unique constraint) and a SQLite incompatibility (0043 `alter_column` outside batch context).
+- Migration drift: the 0034–0046 migrations were aligned to the ORM models (enums, constraint names, missing indexes); `alembic check` is green on SQLite and Postgres.
+- `render.yaml`'s health check pointed at a nonexistent path (`/api/v1/health/liveness`); the real liveness endpoint (`/health/live`) is now configured.
+- Container base images are pinned by digest in `Dockerfile.production`, `apps/web/Dockerfile`, `infrastructure/production/docker-compose.prod.yml` and `render.yaml`.
+
+**Still open — by design or by decision**
+
+- eDiscovery's heavy ingestion is a text-input pipeline. PST/MSG parsing, OCR fallback, and 1,400+ file-type extraction require the Tika-equivalent workers behind the existing jobs queue — the "scale" step, not the scaffold. Worker saturation/lease-recovery behaviour has not been exercised in this campaign.
 - The Word add-in (manifest, task pane, 11 commands, session bearer bridge) needs HTTPS hosting, a device-code flow to replace the bearer bridge for external users, and AppSource packaging before distribution.
 - Judge intelligence aggregates only the firm's own recorded rows. Court-data acquisition (eCourts/SCC/Manupatra feeds) is a licensing/data-access decision, not a code gap.
-- The AI tool loop is verified live against real providers, but the matter_review and mact_recovery recipes' AI steps have not yet been run end-to-end against a live model.
-- The 0038–0046 alembic chain is written and single-headed but not yet applied to a live database (tests run in-memory); a real environment needs `alembic upgrade head` and verification.
 - The medical classifier/extractor is keyword/pattern-based by design (deterministic-first); swapping in pre-trained Indian medical NLP models is an optional accuracy upgrade, not a dependency.
 - Sampling-based eDiscovery validation reports extrapolations with sample error; full-coding reconciliation remains a review-process step, not an automated claim.
+- A manual screen-reader pass on English and Hindi workflows has not been performed (automated keyboard/labelling E2E passes); this holds the accessibility scenario until a human AT pass is recorded.
+- The RC validation campaign ran against the **local production-shape topology**, not a TLS/S3 staging hostname — no cloud credentials were available. `rc_ready` remains `false` until staging deployment, worker saturation and the `/validation` campaign are completed (see `validation-evidence/phase4-rc-validation-campaign.md`).
+- Pre-existing Postgres schema drift (`pg_trgm` indexes, one `use_alter` FK) predates the build-plan migrations and is present on master; it is cosmetic and does not fail the gate's SQLite drift check.
