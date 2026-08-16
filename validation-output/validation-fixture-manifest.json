@@ -1,0 +1,24 @@
+{
+  "artifacts": [
+    {
+      "documents": 500,
+      "pages": 500,
+      "path": "C:\\Users\\HP\\Desktop\\Tools\\Junior Lawyer\\validation-output\\synthetic-legal-corpus.jsonl",
+      "seed": 28,
+      "sha256": "4fe54bb9cb380a34965bf11ac47ccb98a593799ecba90c17e045b25b855a807a",
+      "size_bytes": 147453
+    },
+    {
+      "pages": 50,
+      "path": "C:\\Users\\HP\\Desktop\\Tools\\Junior Lawyer\\validation-output\\synthetic-large-50-pages.pdf",
+      "seed": 28,
+      "sha256": "cb8df6baa6dd0cc2b108e3fb69cee1205f29663d74a80450a9f58c20a49b6ef6",
+      "size_bytes": 35060,
+      "synthetic": true
+    }
+  ],
+  "contains_client_data": false,
+  "seed": 28,
+  "snapshot_hash": "67f6a7c3e2a53ba2f2f562bb272d104fa5e033eb780ef9e6d69beb46b873befa",
+  "synthetic": true
+}

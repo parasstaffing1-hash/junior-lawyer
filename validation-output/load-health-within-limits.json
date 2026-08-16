@@ -1,0 +1,31 @@
+{
+  "metrics": {
+    "error_rate": 0.0,
+    "failed_requests": 0,
+    "max_ms": 2357.1164999993925,
+    "median_ms": 2050.422299999809,
+    "p50_ms": 2050.422299999809,
+    "p95_ms": 2067.4983850004537,
+    "p99_ms": 2333.9046189998044,
+    "requests_per_second": 3.882325240214935,
+    "success_rate": 1.0,
+    "successful_requests": 240,
+    "total_requests": 240
+  },
+  "passed": false,
+  "reasons": [
+    "p95 latency 2067.5ms exceeds 1000.0ms"
+  ],
+  "sample_errors": [],
+  "target": {
+    "concurrency": 8,
+    "method": "GET",
+    "requests": 240,
+    "url": "http://localhost:18002/health/live"
+  },
+  "thresholds": {
+    "max_error_rate": 0.01,
+    "max_p95_ms": 1000.0,
+    "min_success_rate": 0.99
+  }
+}

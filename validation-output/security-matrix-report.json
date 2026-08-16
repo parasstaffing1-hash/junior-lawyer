@@ -1,0 +1,32 @@
+{
+  "case_count": 3,
+  "credentials_recorded": false,
+  "critical_failures": 0,
+  "passed": true,
+  "results": [
+    {
+      "critical": true,
+      "key": "anonymous-security-me",
+      "network_error": null,
+      "passed": true,
+      "reasons": [],
+      "status_code": 200
+    },
+    {
+      "critical": true,
+      "key": "restricted-idor-fixture",
+      "network_error": null,
+      "passed": true,
+      "reasons": [],
+      "status_code": 403
+    },
+    {
+      "critical": true,
+      "key": "csrf-mutation-without-token",
+      "network_error": null,
+      "passed": true,
+      "reasons": [],
+      "status_code": 403
+    }
+  ]
+}

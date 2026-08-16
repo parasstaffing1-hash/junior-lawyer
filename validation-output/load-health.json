@@ -1,0 +1,134 @@
+{
+  "metrics": {
+    "error_rate": 0.525,
+    "failed_requests": 420,
+    "max_ms": 2514.0823000001546,
+    "median_ms": 2040.6620000003386,
+    "p50_ms": 2040.6620000003386,
+    "p95_ms": 2077.3478399998567,
+    "p99_ms": 2208.7187279990576,
+    "requests_per_second": 11.453567235563405,
+    "success_rate": 0.475,
+    "successful_requests": 380,
+    "total_requests": 800
+  },
+  "passed": false,
+  "reasons": [
+    "p95 latency 2077.3ms exceeds 1000.0ms",
+    "success rate 0.475 below 0.990",
+    "error rate 0.525 exceeds 0.010"
+  ],
+  "sample_errors": [
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    },
+    {
+      "error": "HTTP Error 429: Too Many Requests",
+      "status": 429
+    }
+  ],
+  "target": {
+    "concurrency": 24,
+    "method": "GET",
+    "requests": 800,
+    "url": "http://localhost:18002/health/live"
+  },
+  "thresholds": {
+    "max_error_rate": 0.01,
+    "max_p95_ms": 1000.0,
+    "min_success_rate": 0.99
+  }
+}
