@@ -28,12 +28,12 @@ def upgrade() -> None:
         sa.Column('run_id', sa.Uuid(), nullable=False),
         sa.Column('matter_id', sa.Uuid(), nullable=False),
         sa.Column('step_id', sa.Uuid(), nullable=True),
-        sa.Column('action_type', sa.String(length=40), nullable=False),
+        sa.Column('action_type', sa.Enum('ADD_DEADLINE', 'CREATE_TASK', 'DRAFT_CLIENT_UPDATE', 'REQUEST_DOCUMENT', 'UPDATE_MATTER_STAGE', 'CREATE_INVOICE', 'CREATE_FOLLOW_UP', 'CREATE_HEARING', 'CREATE_APPLICATION', name='agentactiontype', native_enum=False), nullable=False),
         sa.Column('title', sa.String(length=350), nullable=False),
         sa.Column('rationale', sa.Text(), nullable=True),
         sa.Column('target_service', sa.String(length=120), nullable=False),
         sa.Column('payload_json', sa.JSON(), nullable=False),
-        sa.Column('status', sa.String(length=30), nullable=False),
+        sa.Column('status', sa.Enum('PENDING', 'APPROVED', 'REJECTED', 'EXECUTED', 'FAILED', 'CANCELLED', name='agentactionstatus', native_enum=False), nullable=False),
         sa.Column('result_json', sa.JSON(), nullable=False),
         sa.Column('approved_by', sa.String(length=250), nullable=True),
         sa.Column('approved_at', sa.DateTime(timezone=True), nullable=True),
@@ -51,6 +51,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_agent_actions_matter_id'), 'agent_actions', ['matter_id'])
     op.create_index(op.f('ix_agent_actions_step_id'), 'agent_actions', ['step_id'])
     op.create_index(op.f('ix_agent_actions_action_type'), 'agent_actions', ['action_type'])
+    op.create_index(op.f('ix_agent_actions_target_service'), 'agent_actions', ['target_service'])
     op.create_index(op.f('ix_agent_actions_status'), 'agent_actions', ['status'])
 
 

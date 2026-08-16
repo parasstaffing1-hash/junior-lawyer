@@ -28,7 +28,7 @@ def upgrade() -> None:
         'issue_authority_links',
         sa.Column('id', sa.Uuid(), nullable=False),
         sa.Column('issue_id', sa.Uuid(), nullable=False),
-        sa.Column('authority_type', sa.String(length=30), nullable=False),
+        sa.Column('authority_type', sa.Enum('STATUTE', 'RULE', 'JUDGMENT', 'CONSTITUTION', 'PROCEDURE', 'OTHER', name='issueauthoritytype', native_enum=False), nullable=False),
         sa.Column('statute_section_id', sa.Uuid(), nullable=True),
         sa.Column('judgment_id', sa.Uuid(), nullable=True),
         sa.Column('citation', sa.String(length=500), nullable=True),

@@ -99,7 +99,7 @@ class FilingPackage(Base, UUIDMixin, TimestampMixin):
     generated_storage_key: Mapped[str | None] = mapped_column(String(900))
     sha256: Mapped[str | None] = mapped_column(String(64), index=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("security_users.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("security_users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     notes: Mapped[str | None] = mapped_column(Text)
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)

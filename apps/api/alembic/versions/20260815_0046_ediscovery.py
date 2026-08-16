@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column("organization_id", sa.Uuid(), nullable=False),
         sa.Column("name", sa.String(length=300), nullable=False),
         sa.Column("source_description", sa.Text(), nullable=True),
-        sa.Column("status", sa.String(length=30), nullable=False),
+        sa.Column("status", sa.Enum("INGESTING", "PROCESSING", "READY", "FAILED", name="discoverybatchstatus", native_enum=False), nullable=False),
         sa.Column("total_items", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("unique_items", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("exact_duplicates", sa.Integer(), nullable=False, server_default=sa.text("0")),
@@ -53,7 +53,7 @@ def upgrade() -> None:
         sa.Column("size_bytes", sa.Integer(), nullable=True),
         sa.Column("sha256", sa.String(length=64), nullable=False),
         sa.Column("content_hash", sa.String(length=64), nullable=True),
-        sa.Column("kind", sa.String(length=30), nullable=False),
+        sa.Column("kind", sa.Enum("EMAIL", "ATTACHMENT", "DOCUMENT", "IMAGE", "ARCHIVE", "OTHER", name="discoverydockind", native_enum=False), nullable=False),
         sa.Column("extracted_text", sa.Text(), nullable=True),
         sa.Column("is_email", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("email_message_id", sa.String(length=300), nullable=True),
@@ -74,7 +74,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["batch_id"], ["discovery_batches.id"], name=op.f("fk_discovery_documents_batch_id_discovery_batches"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_discovery_documents_matter_id_matters"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_discovery_documents")),
-        sa.UniqueConstraint("batch_id", "sha256", name=op.f("uq_discovery_documents_batch_id")),
+        sa.UniqueConstraint("batch_id", "sha256", name=op.f("uq_discovery_doc_batch_sha")),
     )
     op.create_index(op.f("ix_discovery_documents_batch_id"), "discovery_documents", ["batch_id"])
     op.create_index(op.f("ix_discovery_documents_matter_id"), "discovery_documents", ["matter_id"])
@@ -93,7 +93,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("batch_id", sa.Uuid(), nullable=False),
         sa.Column("cluster_key", sa.String(length=64), nullable=False),
-        sa.Column("dedupe_kind", sa.String(length=20), nullable=False),
+        sa.Column("dedupe_kind", sa.Enum("EXACT", "NEAR", name="dedupekind", native_enum=False), nullable=False),
         sa.Column("member_count", sa.Integer(), nullable=False, server_default=sa.text("1")),
         sa.Column("representative_id", sa.Uuid(), nullable=True),
         sa.Column("metadata_json", sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
@@ -152,7 +152,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("queue_id", sa.Uuid(), nullable=False),
         sa.Column("document_id", sa.Uuid(), nullable=False),
-        sa.Column("decision", sa.String(length=30), nullable=False),
+        sa.Column("decision", sa.Enum("RELEVANT", "NOT_RELEVANT", "PRIVILEGED", "UNCODED", name="codingdecisionvalue", native_enum=False), nullable=False),
         sa.Column("coded_by", sa.String(length=300), nullable=True),
         sa.Column("rationale", sa.Text(), nullable=True),
         sa.Column("metadata_json", sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
@@ -161,18 +161,19 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["document_id"], ["discovery_documents.id"], name=op.f("fk_discovery_coding_decisions_document_id_discovery_documents"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["queue_id"], ["discovery_review_queues.id"], name=op.f("fk_discovery_coding_decisions_queue_id_discovery_review_queues"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_discovery_coding_decisions")),
-        sa.UniqueConstraint("queue_id", "document_id", name=op.f("uq_discovery_coding_decisions_queue_id")),
+        sa.UniqueConstraint("queue_id", "document_id", name=op.f("uq_discovery_coding_queue_doc")),
     )
     op.create_index(op.f("ix_discovery_coding_decisions_queue_id"), "discovery_coding_decisions", ["queue_id"])
     op.create_index(op.f("ix_discovery_coding_decisions_document_id"), "discovery_coding_decisions", ["document_id"])
     op.create_index(op.f("ix_discovery_coding_decisions_decision"), "discovery_coding_decisions", ["decision"])
+    op.create_index(op.f("ix_discovery_coding_decisions_coded_by"), "discovery_coding_decisions", ["coded_by"])
 
     op.create_table(
         "discovery_findings",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("matter_id", sa.Uuid(), nullable=False),
         sa.Column("document_id", sa.Uuid(), nullable=False),
-        sa.Column("kind", sa.String(length=30), nullable=False),
+        sa.Column("kind", sa.Enum("RELEVANCE", "PRIVILEGE", "PII", "ISSUE", name="findingkind", native_enum=False), nullable=False),
         sa.Column("label", sa.String(length=300), nullable=False),
         sa.Column("detail", sa.Text(), nullable=True),
         sa.Column("confidence", sa.Float(), nullable=False, server_default=sa.text("0.5")),
@@ -183,7 +184,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["document_id"], ["discovery_documents.id"], name=op.f("fk_discovery_findings_document_id_discovery_documents"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_discovery_findings_matter_id_matters"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_discovery_findings")),
-        sa.UniqueConstraint("matter_id", "document_id", "kind", "label", name=op.f("uq_discovery_findings_matter_id")),
+        sa.UniqueConstraint("matter_id", "document_id", "kind", "label", name=op.f("uq_discovery_finding_doc_kind_label")),
     )
     op.create_index(op.f("ix_discovery_findings_matter_id"), "discovery_findings", ["matter_id"])
     op.create_index(op.f("ix_discovery_findings_document_id"), "discovery_findings", ["document_id"])
@@ -198,6 +199,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_discovery_findings_matter_id"), table_name="discovery_findings")
     op.drop_table("discovery_findings")
     op.drop_index(op.f("ix_discovery_coding_decisions_decision"), table_name="discovery_coding_decisions")
+    op.drop_index(op.f("ix_discovery_coding_decisions_coded_by"), table_name="discovery_coding_decisions")
     op.drop_index(op.f("ix_discovery_coding_decisions_document_id"), table_name="discovery_coding_decisions")
     op.drop_index(op.f("ix_discovery_coding_decisions_queue_id"), table_name="discovery_coding_decisions")
     op.drop_table("discovery_coding_decisions")

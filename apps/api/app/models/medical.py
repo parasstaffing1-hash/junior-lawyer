@@ -113,6 +113,7 @@ class MedicalInjury(Base, UUIDMixin, TimestampMixin):
     severity: Mapped[str] = mapped_column(String(40), default="moderate", index=True)
     pre_existing: Mapped[bool] = mapped_column(Boolean, default=False)
     causation_notes: Mapped[str | None] = mapped_column(Text)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
 
     treatment_links: Mapped[list["TreatmentLink"]] = relationship(
         back_populates="injury", cascade="all, delete-orphan"

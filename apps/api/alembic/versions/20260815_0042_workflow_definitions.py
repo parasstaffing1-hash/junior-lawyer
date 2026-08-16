@@ -30,7 +30,7 @@ def upgrade() -> None:
         sa.Column('version', sa.Integer(), nullable=False),
         sa.Column('title', sa.String(length=250), nullable=False),
         sa.Column('description', sa.Text(), nullable=True),
-        sa.Column('status', sa.String(length=30), nullable=False),
+        sa.Column('status', sa.Enum('DRAFT', 'ACTIVE', 'DEPRECATED', name='workflowstatus', native_enum=False), nullable=False),
         sa.Column('source_recipe', sa.String(length=120), nullable=True),
         sa.Column('run_count', sa.Integer(), nullable=False),
         sa.Column('last_run_at', sa.DateTime(timezone=True), nullable=True),
@@ -54,7 +54,7 @@ def upgrade() -> None:
         sa.Column('position', sa.Integer(), nullable=False),
         sa.Column('step_key', sa.String(length=120), nullable=False),
         sa.Column('label', sa.String(length=250), nullable=False),
-        sa.Column('kind', sa.String(length=30), nullable=False),
+        sa.Column('kind', sa.Enum('DETERMINISTIC', 'AI', name='workflowstepkind', native_enum=False), nullable=False),
         sa.Column('task_type', sa.String(length=80), nullable=True),
         sa.Column('query_template', sa.Text(), nullable=True),
         sa.Column('tools_json', sa.JSON(), nullable=False, server_default=sa.text("'[]'")),
@@ -70,6 +70,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_workflow_steps_position'), 'workflow_steps', ['position'])
     op.create_index(op.f('ix_workflow_steps_step_key'), 'workflow_steps', ['step_key'])
     op.create_index(op.f('ix_workflow_steps_kind'), 'workflow_steps', ['kind'])
+    op.create_index(op.f('ix_workflow_steps_enabled'), 'workflow_steps', ['enabled'])
 
 
 def downgrade() -> None:

@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column('procedure_pack_id', sa.Uuid(), nullable=True),
         sa.Column('title', sa.String(length=350), nullable=False),
         sa.Column('proceeding_type', sa.String(length=160), nullable=False),
-        sa.Column('status', sa.String(length=30), nullable=False),
+        sa.Column('status', sa.Enum('DRAFT', 'IN_PROGRESS', 'READY', 'FILED', 'CLOSED', name='filingpackagestatus', native_enum=False), nullable=False),
         sa.Column('readiness_score', sa.Float(), nullable=False),
         sa.Column('blocking_summary_json', sa.JSON(), nullable=False),
         sa.Column('filed_on', sa.Date(), nullable=True),
@@ -53,18 +53,19 @@ def upgrade() -> None:
     op.create_index(op.f('ix_filing_packages_readiness_score'), 'filing_packages', ['readiness_score'])
     op.create_index(op.f('ix_filing_packages_procedure_pack_id'), 'filing_packages', ['procedure_pack_id'])
     op.create_index(op.f('ix_filing_packages_created_by_user_id'), 'filing_packages', ['created_by_user_id'])
+    op.create_index(op.f('ix_filing_packages_sha256'), 'filing_packages', ['sha256'])
 
     op.create_table(
         'filing_requirements',
         sa.Column('id', sa.Uuid(), nullable=False),
         sa.Column('package_id', sa.Uuid(), nullable=False),
         sa.Column('requirement_key', sa.String(length=180), nullable=False),
-        sa.Column('kind', sa.String(length=40), nullable=False),
+        sa.Column('kind', sa.Enum('JURISDICTION', 'LIMITATION', 'PARTIES', 'PLEADING', 'ANNEXURE', 'COURT_FEE', 'AFFIDAVIT', 'APPLICATION', 'OTHER', name='filingrequirementkind', native_enum=False), nullable=False),
         sa.Column('title', sa.String(length=350), nullable=False),
         sa.Column('description', sa.Text(), nullable=True),
         sa.Column('position', sa.Integer(), nullable=False),
         sa.Column('procedure_step_code', sa.String(length=180), nullable=True),
-        sa.Column('status', sa.String(length=30), nullable=False),
+        sa.Column('status', sa.Enum('PENDING', 'SATISFIED', 'BLOCKING', name='filingrequirementstatus', native_enum=False), nullable=False),
         sa.Column('evidence_note', sa.Text(), nullable=True),
         sa.Column('metadata_json', sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
@@ -74,6 +75,7 @@ def upgrade() -> None:
         sa.UniqueConstraint('package_id', 'requirement_key', name='uq_filing_requirement_package_key'),
     )
     op.create_index(op.f('ix_filing_requirements_package_id'), 'filing_requirements', ['package_id'])
+    op.create_index(op.f('ix_filing_requirements_requirement_key'), 'filing_requirements', ['requirement_key'])
     op.create_index(op.f('ix_filing_requirements_kind'), 'filing_requirements', ['kind'])
     op.create_index(op.f('ix_filing_requirements_position'), 'filing_requirements', ['position'])
     op.create_index(op.f('ix_filing_requirements_procedure_step_code'), 'filing_requirements', ['procedure_step_code'])
@@ -85,7 +87,7 @@ def upgrade() -> None:
         sa.Column('requirement_id', sa.Uuid(), nullable=False),
         sa.Column('package_id', sa.Uuid(), nullable=False),
         sa.Column('artifact_key', sa.String(length=180), nullable=False),
-        sa.Column('kind', sa.String(length=40), nullable=False),
+        sa.Column('kind', sa.Enum('LEGAL_DRAFT', 'EVIDENCE_BUNDLE', 'COURT_FEE', 'AFFIDAVIT', 'DOCUMENT', 'CALCULATION', 'OTHER', name='filingartifactkind', native_enum=False), nullable=False),
         sa.Column('title', sa.String(length=350), nullable=False),
         sa.Column('source_type', sa.String(length=80), nullable=False),
         sa.Column('source_id', sa.Uuid(), nullable=True),
@@ -102,8 +104,11 @@ def upgrade() -> None:
         sa.UniqueConstraint('requirement_id', 'artifact_key', name='uq_filing_artifact_requirement_key'),
     )
     op.create_index(op.f('ix_filing_artifacts_requirement_id'), 'filing_artifacts', ['requirement_id'])
+    op.create_index(op.f('ix_filing_artifacts_artifact_key'), 'filing_artifacts', ['artifact_key'])
     op.create_index(op.f('ix_filing_artifacts_package_id'), 'filing_artifacts', ['package_id'])
     op.create_index(op.f('ix_filing_artifacts_source_id'), 'filing_artifacts', ['source_id'])
+    op.create_index(op.f('ix_filing_artifacts_sha256'), 'filing_artifacts', ['sha256'])
+    op.create_index(op.f('ix_filing_artifacts_verified'), 'filing_artifacts', ['verified'])
     op.create_index(op.f('ix_filing_artifacts_kind'), 'filing_artifacts', ['kind'])
 
 

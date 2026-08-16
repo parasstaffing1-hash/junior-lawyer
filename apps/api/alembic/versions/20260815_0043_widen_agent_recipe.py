@@ -20,8 +20,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.alter_column('agent_runs', 'recipe', type_=sa.String(length=120), existing_type=sa.String(length=40))
+    # batch_alter_table: SQLite cannot ALTER COLUMN directly (it has no such
+    # statement), so the batch wrapper recreates the table there; Postgres
+    # applies the ALTER directly. A bare op.alter_column fails on SQLite with
+    # "near \"ALTER\": syntax error".
+    with op.batch_alter_table('agent_runs') as batch_op:
+        batch_op.alter_column('recipe', type_=sa.String(length=120), existing_type=sa.String(length=40))
 
 
 def downgrade() -> None:
-    op.alter_column('agent_runs', 'recipe', type_=sa.String(length=40), existing_type=sa.String(length=120))
+    with op.batch_alter_table('agent_runs') as batch_op:
+        batch_op.alter_column('recipe', type_=sa.String(length=40), existing_type=sa.String(length=120))

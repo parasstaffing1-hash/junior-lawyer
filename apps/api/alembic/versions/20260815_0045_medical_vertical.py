@@ -21,7 +21,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("matter_id", sa.Uuid(), nullable=False),
         sa.Column("document_id", sa.Uuid(), nullable=True),
-        sa.Column("record_type", sa.String(length=40), nullable=False),
+        sa.Column("record_type", sa.Enum("DISCHARGE_SUMMARY", "PRESCRIPTION", "BILL", "IMAGING", "LAB_REPORT", "DISABILITY_CERTIFICATE", "OTHER", name="medicalrecordkind", native_enum=False), nullable=False),
         sa.Column("facility", sa.String(length=350), nullable=True),
         sa.Column("doctor", sa.String(length=250), nullable=True),
         sa.Column("service_date", sa.Date(), nullable=True),
@@ -40,7 +40,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["document_id"], ["documents.id"], name=op.f("fk_medical_records_document_id_documents"), ondelete="SET NULL"),
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_medical_records_matter_id_matters"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_medical_records")),
-        sa.UniqueConstraint("matter_id", "document_id", name=op.f("uq_medical_records_matter_id")),
+        sa.UniqueConstraint("matter_id", "document_id", name=op.f("uq_medical_record_matter_document")),
     )
     op.create_index(op.f("ix_medical_records_matter_id"), "medical_records", ["matter_id"])
     op.create_index(op.f("ix_medical_records_document_id"), "medical_records", ["document_id"])
@@ -63,7 +63,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_medical_injuries_matter_id_matters"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_medical_injuries")),
-        sa.UniqueConstraint("matter_id", "code", name=op.f("uq_medical_injuries_matter_id")),
+        sa.UniqueConstraint("matter_id", "code", name=op.f("uq_medical_injury_matter_code")),
     )
     op.create_index(op.f("ix_medical_injuries_matter_id"), "medical_injuries", ["matter_id"])
     op.create_index(op.f("ix_medical_injuries_code"), "medical_injuries", ["code"])
@@ -83,7 +83,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_treatment_links_matter_id_matters"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["record_id"], ["medical_records.id"], name=op.f("fk_treatment_links_record_id_medical_records"), ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_treatment_links")),
-        sa.UniqueConstraint("matter_id", "injury_id", "record_id", name=op.f("uq_treatment_links_matter_id")),
+        sa.UniqueConstraint("matter_id", "injury_id", "record_id", name=op.f("uq_treatment_link_matter_injury_record")),
     )
     op.create_index(op.f("ix_treatment_links_matter_id"), "treatment_links", ["matter_id"])
     op.create_index(op.f("ix_treatment_links_injury_id"), "treatment_links", ["injury_id"])
@@ -106,7 +106,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_medical_chronology_matter_id_matters"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["record_id"], ["medical_records.id"], name=op.f("fk_medical_chronology_record_id_medical_records"), ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_medical_chronology")),
-        sa.UniqueConstraint("matter_id", "event_key", name=op.f("uq_medical_chronology_matter_id")),
+        sa.UniqueConstraint("matter_id", "event_key", name=op.f("uq_medical_chronology_matter_event")),
     )
     op.create_index(op.f("ix_medical_chronology_matter_id"), "medical_chronology", ["matter_id"])
     op.create_index(op.f("ix_medical_chronology_record_id"), "medical_chronology", ["record_id"])
@@ -120,7 +120,7 @@ def upgrade() -> None:
         sa.Column("matter_id", sa.Uuid(), nullable=False),
         sa.Column("from_date", sa.Date(), nullable=True),
         sa.Column("to_date", sa.Date(), nullable=True),
-        sa.Column("severity", sa.String(length=20), nullable=False, server_default=sa.text("'warning'")),
+        sa.Column("severity", sa.Enum("INFO", "WARNING", "CRITICAL", name="gapseverity", native_enum=False), nullable=False, server_default=sa.text("'WARNING'")),
         sa.Column("title", sa.String(length=400), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("metadata_json", sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
@@ -136,7 +136,7 @@ def upgrade() -> None:
         "damages_ledger",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("matter_id", sa.Uuid(), nullable=False),
-        sa.Column("category", sa.String(length=40), nullable=False),
+        sa.Column("category", sa.Enum("MEDICAL_COST", "FUTURE_MEDICAL", "LOST_INCOME", "LOST_EARNING_CAPACITY", "TRANSPORT", "ATTENDANT", "PAIN_AND_SUFFERING", "OTHER", name="damagescategory", native_enum=False), nullable=False),
         sa.Column("amount", sa.Numeric(16, 2), nullable=False),
         sa.Column("currency", sa.String(length=12), nullable=False, server_default=sa.text("'INR'")),
         sa.Column("basis", sa.String(length=120), nullable=False, server_default=sa.text("'manual'")),
@@ -149,7 +149,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["matter_id"], ["matters.id"], name=op.f("fk_damages_ledger_matter_id_matters"), ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["source_record_id"], ["medical_records.id"], name=op.f("fk_damages_ledger_source_record_id_medical_records"), ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_damages_ledger")),
-        sa.UniqueConstraint("matter_id", "category", "source_record_id", name=op.f("uq_damages_ledger_matter_id")),
+        sa.UniqueConstraint("matter_id", "category", "source_record_id", name=op.f("uq_damages_ledger_matter_cat_source")),
     )
     op.create_index(op.f("ix_damages_ledger_matter_id"), "damages_ledger", ["matter_id"])
     op.create_index(op.f("ix_damages_ledger_category"), "damages_ledger", ["category"])

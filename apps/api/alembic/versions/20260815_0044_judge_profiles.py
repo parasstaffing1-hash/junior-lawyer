@@ -24,7 +24,7 @@ def upgrade() -> None:
         sa.Column("normalized_name", sa.String(length=300), nullable=False),
         sa.Column("court_name", sa.String(length=350), nullable=False),
         sa.Column("court_level", sa.String(length=100), nullable=True),
-        sa.Column("status", sa.String(length=30), nullable=False),
+        sa.Column("status", sa.Enum("BUILDING", "VERIFIED", "STALE", name="judgeprofilestatus", native_enum=False), nullable=False),
         sa.Column("verified", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("matters_appeared", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("matters_ongoing", sa.Integer(), nullable=False, server_default=sa.text("0")),
@@ -59,7 +59,7 @@ def upgrade() -> None:
             "organization_id",
             "normalized_name",
             "court_name",
-            name=op.f("uq_judge_profiles_organization_id"),
+            name=op.f("uq_judge_profile_org_name_court"),
         ),
     )
     op.create_index(
@@ -108,7 +108,7 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "judge_profile_id",
             "citation_key",
-            name=op.f("uq_judge_citation_aggregates_judge_profile_id"),
+            name=op.f("uq_judge_citation_aggregate"),
         ),
     )
     op.create_index(

@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column('application_type', sa.String(length=160), nullable=False),
         sa.Column('title', sa.String(length=350), nullable=False),
         sa.Column('filed_on', sa.Date(), nullable=True),
-        sa.Column('status', sa.String(length=30), nullable=False),
+        sa.Column('status', sa.Enum('DRAFT', 'FILED', 'PENDING', 'LISTED', 'ALLOWED', 'DISMISSED', 'WITHDRAWN', name='matterapplicationstatus', native_enum=False), nullable=False),
         sa.Column('relief_sought', sa.Text(), nullable=True),
         sa.Column('next_date', sa.Date(), nullable=True),
         sa.Column('court_name', sa.String(length=300), nullable=True),
