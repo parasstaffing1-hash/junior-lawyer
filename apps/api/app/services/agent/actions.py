@@ -111,21 +111,30 @@ async def approve_and_execute(
         await db.commit()
         return action
 
+    # Record the decision first, durably, before any service call. If the
+    # handler then fails, its partial writes are rolled back but the human
+    # decision survives — that is the product guarantee.
     action.approved_by = actor.display_name
     action.approved_at = datetime.now(UTC)
+    action.executed_at = datetime.now(UTC)
     action.status = AgentActionStatus.APPROVED
-    await db.flush()
+    await db.commit()
 
     try:
         result = await _HANDLERS[action.action_type](db, actor, action)
-        action.result_json = {"ok": True, **result}
         action.status = AgentActionStatus.EXECUTED
+        action.result_json = {"ok": True, **result}
+        await db.commit()
     except Exception as exc:  # noqa: BLE001 - recorded on the action, run continues
-        action.result_json = {"ok": False}
+        # The handler may have written partial rows before failing. Roll them
+        # back so the file never shows work that this action records as
+        # failed. The action row was committed above and is untouched by this
+        # rollback.
+        await db.rollback()
         action.status = AgentActionStatus.FAILED
+        action.result_json = {"ok": False}
         action.error_message = f"{type(exc).__name__}: {exc}"
-    action.executed_at = datetime.now(UTC)
-    await db.commit()
+        await db.commit()
     await db.refresh(action)
     return action
 

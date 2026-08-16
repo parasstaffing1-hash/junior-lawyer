@@ -121,7 +121,10 @@ async def add_prep(witness_id:UUID,payload:PrepQuestionCreate,actor:ActorContext
 
 @router.post("/witnesses/{witness_id}/prep/generate",response_model=list[PrepQuestionRead])
 async def generate_prep(witness_id:UUID,actor:ActorContext=Depends(require_actor),db:AsyncSession=Depends(get_db)):
-    return [PrepQuestionRead.model_validate(r) for r in await service.generate_prep_questions(db,actor,witness_id)]@router.post("/witnesses/{witness_id}/examination")
+    return [PrepQuestionRead.model_validate(r) for r in await service.generate_prep_questions(db,actor,witness_id)]
+
+
+@router.post("/witnesses/{witness_id}/examination")
 async def build_examination(
     witness_id: UUID,
     phase: str = Query(default="all", pattern="^(all|examination-in-chief|cross|re-examination)$"),

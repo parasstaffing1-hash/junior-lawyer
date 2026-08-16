@@ -127,3 +127,46 @@ async def test_approved_deadline_action_creates_the_row(db, monkeypatch) -> None
 
     count = await db.scalar(__import__("sqlalchemy").select(__import__("sqlalchemy").func.count(MatterDeadline.id)))
     assert count == 1
+
+
+async def test_failed_handler_rolls_back_partial_writes_and_records_the_decision(db, monkeypatch) -> None:
+    """A handler that writes a row and then fails must not leave the partial
+    write behind: the file must not show work that the action records as
+    failed, and the approval decision itself must still be recorded."""
+    actor = await make_actor(db)
+    run = await make_run(db, actor)
+
+    async def _failing_handler(db_session, _actor, _action):
+        # Partial write before the failure — exactly the class of bug the
+        # rollback in approve_and_execute exists to discard.
+        db_session.add(Matter(title="Partial write must not survive", jurisdiction="India"))
+        await db_session.flush()
+        raise RuntimeError("simulated handler failure")
+
+    monkeypatch.setitem(
+        actions_service._HANDLERS, AgentActionType.ADD_DEADLINE, _failing_handler  # noqa: SLF001
+    )
+
+    action = await actions_service.propose_action(
+        db,
+        run=run,
+        step_id=None,
+        action_type=AgentActionType.ADD_DEADLINE,
+        title="Add limitation deadline",
+        rationale="Will fail",
+        payload={"title": "Reply due", "trigger_date": "2026-08-15", "offset_days": 30},
+        proposed_by="agent",
+    )
+    decided = await actions_service.approve_and_execute(db, actor, action.id, approved=True)
+
+    assert decided.status is AgentActionStatus.FAILED
+    assert "simulated handler failure" in (decided.error_message or "")
+    assert decided.result_json == {"ok": False}
+    # The human decision is recorded even though execution failed.
+    assert decided.approved_by == "Example Lawyer"
+    assert decided.approved_at is not None
+    assert decided.executed_at is not None
+
+    # The handler's partial write was rolled back: only the fixture matter remains.
+    count = await db.scalar(__import__("sqlalchemy").select(__import__("sqlalchemy").func.count(Matter.id)))
+    assert count == 1

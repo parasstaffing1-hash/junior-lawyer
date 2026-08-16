@@ -37,6 +37,7 @@ from app.models.filing import (
     FilingPackage,
     FilingPackageStatus,
     FilingRequirement,
+    FilingRequirementKind,
     FilingRequirementStatus,
 )
 from app.models.matter import Matter, MatterParty, PartyRole
@@ -50,6 +51,26 @@ from app.schemas.filing import (
 from app.services.drafting.readiness import evaluate_readiness, refresh_package_readiness, seed_requirements
 from app.services.security.context import ActorContext
 from app.services.security.permissions import decide_matter_access
+
+
+#: Which artifact kinds can satisfy each requirement kind. A requirement is
+#: only marked SATISFIED when the attached artifact is one of these; anything
+#: else stays pending so the file never claims readiness it does not have.
+_REQUIREMENT_SATISFYING_KINDS: dict[FilingRequirementKind, frozenset[FilingArtifactKind]] = {
+    FilingRequirementKind.PLEADING: frozenset({FilingArtifactKind.LEGAL_DRAFT}),
+    FilingRequirementKind.APPLICATION: frozenset({FilingArtifactKind.LEGAL_DRAFT}),
+    FilingRequirementKind.AFFIDAVIT: frozenset({FilingArtifactKind.AFFIDAVIT}),
+    FilingRequirementKind.COURT_FEE: frozenset({FilingArtifactKind.COURT_FEE}),
+    FilingRequirementKind.ANNEXURE: frozenset({FilingArtifactKind.DOCUMENT, FilingArtifactKind.EVIDENCE_BUNDLE}),
+    FilingRequirementKind.JURISDICTION: frozenset({FilingArtifactKind.DOCUMENT, FilingArtifactKind.CALCULATION}),
+    FilingRequirementKind.LIMITATION: frozenset({FilingArtifactKind.DOCUMENT, FilingArtifactKind.CALCULATION}),
+    FilingRequirementKind.PARTIES: frozenset({FilingArtifactKind.DOCUMENT}),
+    FilingRequirementKind.OTHER: frozenset({FilingArtifactKind.DOCUMENT, FilingArtifactKind.OTHER}),
+}
+
+
+def _satisfying_kinds(requirement_kind: FilingRequirementKind) -> frozenset[FilingArtifactKind]:
+    return _REQUIREMENT_SATISFYING_KINDS.get(requirement_kind, frozenset())
 
 
 def _package_options():
@@ -192,12 +213,16 @@ async def add_artifact(
     )
     db.add(artifact)
     await db.flush()
-    requirement.status = (
-        FilingRequirementStatus.SATISFIED
-        if artifact.kind in {FilingArtifactKind.LEGAL_DRAFT, FilingArtifactKind.AFFIDAVIT, FilingArtifactKind.COURT_FEE}
-        else FilingRequirementStatus.SATISFIED
-    )
-    requirement.evidence_note = f"Satisfied by artifact: {artifact.title}"
+    if artifact.kind in _satisfying_kinds(requirement.kind):
+        requirement.status = FilingRequirementStatus.SATISFIED
+        requirement.evidence_note = f"Satisfied by artifact: {artifact.title}"
+    else:
+        # A mismatched artifact is attached but does not satisfy the
+        # requirement; keep it pending rather than claiming readiness.
+        requirement.evidence_note = (
+            f"Attached {artifact.kind.value} '{artifact.title}' is not the kind that "
+            f"satisfies a {requirement.kind.value} requirement."
+        )
     await db.commit()
     return artifact
 
