@@ -42,6 +42,34 @@ Corpus search supports an optional `as_of_date`:
 
 Statute retrieval then selects versions whose recorded effective range includes that date. Without `as_of_date`, known expired provisions are excluded from the current search path.
 
+## Preparing a raw corpus dump
+
+Public sources publish nothing in manifest shape. `scripts/build_legal_manifest.py` converts a dump on disk into manifests this pipeline accepts, and `app/services/legal_data/normalize.py` holds the mapping it uses. Neither fetches anything, so the no-crawling boundary above is unaffected.
+
+Read JSON, JSONL or CSV. Run the dry pass first — it reports what would be produced without writing:
+
+```bash
+python scripts/build_legal_manifest.py --input ~/dumps/sci-2024.jsonl --kind judgment --source-code sci --dry-run
+```
+
+Then write the manifests into the feed's import directory:
+
+```bash
+python scripts/build_legal_manifest.py --input ~/dumps/sci-2024.jsonl --kind judgment --source-code sci --source-label "Supreme Court 2024" --out /data/legal-imports/sci --reject-report ~/rejects.json
+```
+
+What the normalizer handles:
+
+- **Field aliases.** Sources disagree on names for the same thing (`cnr` / `case_id` / `doc_id` for the identifier, `decided_on` / `judgment_date` / `date` for the date). The alias tables in `normalize.py` are the place to add a new source's spelling.
+- **Dates.** Six formats are parsed. An unparseable date becomes `null`, never a guess — the same rule the amendment logic already applies to effective dates.
+- **Paragraph numbers.** Indian judgments are cited by paragraph, so numbers published in the text are preserved. Where a source ships unnumbered prose, position is used and `metadata.number_derived` records that the number is ours rather than the court's.
+- **Court level.** Inferred from the court's name; an unrecognised court becomes `other` rather than being guessed into a level that would mis-rank the authority.
+- **Hashes.** `source_sha256` and `manifest_sha256` are computed with `engine.canonical_sha256`, the same function the ingestion service uses to verify them. Computing them any other way makes every item fail the integrity check.
+
+Rejects are never dropped silently. Every record that cannot be normalized is reported with its index, the reason, and an excerpt — an import that takes 900 of 1000 records without naming the missing 100 is a data-loss event, not an import. Exit code is `0` when everything normalized, `3` when some were rejected and manifests were still written for the rest, and `4` when nothing was usable.
+
+A record still needs an HTTPS `source_url` on a host the feed allowlists, and the legal source row must be official and enabled. The normalizer cannot relax those.
+
 ## Filesystem feed
 
 Production containers mount an operator-controlled directory read-only at `/data/legal-imports`.
