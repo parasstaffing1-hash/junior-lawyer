@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.legal_corpus import (
     AccessMode,
     CitationResolutionStatus,
-    CorpusLanguage,
     Judgment,
     JudgmentCitation,
     JudgmentParagraph,

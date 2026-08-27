@@ -7,7 +7,6 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.qa import ReleaseQualityGateRun
 from app.models.release import (
     DeploymentApproval,
     DeploymentDecision,
@@ -42,7 +41,7 @@ from app.services.release.engine import (
 from app.services.security.audit import append_audit_event
 from app.services.security.context import ActorContext
 
-APP_VERSION = "0.29.0-rc.1"
+APP_VERSION = "0.30.0-rc.1"
 MANAGER_ROLES = {OrganizationRole.OWNER, OrganizationRole.ADMIN, OrganizationRole.PARTNER}
 
 

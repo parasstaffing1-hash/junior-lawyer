@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.main import app
 from app.tools.legal_ocr.models import ExistingTextPolicy, OcrOptions
-from app.tools.legal_ocr.service import LegalOcrError, analyze_pdf_for_ocr, capabilities, ocr_pdf_bytes
+from app.tools.legal_ocr.service import LegalOcrError, analyze_pdf_for_ocr, ocr_pdf_bytes
 
 client = TestClient(app)
 TESSERACT_AVAILABLE = shutil.which("tesseract") is not None

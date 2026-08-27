@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     app_name: str = "Junior Lawyer API"
     app_env: str = "development"
     debug: bool = True
-    app_version: str = "0.29.0-rc.1"
+    app_version: str = "0.30.0-rc.1"
     build_ref: str | None = None
     commit_ref: str | None = None
     api_docs_enabled: bool = True
@@ -126,13 +126,15 @@ class Settings(BaseSettings):
     # client can spoof the header and evade rate limiting.
     security_trust_forwarded_for: bool = False
 
-    # Fixed-window rate limiting. Counters are per API process, so with multiple
-    # replicas the effective limit is per replica; a shared limiter belongs at
-    # the reverse proxy.
+    # Distributed rate limiting. Supports 'auto', 'redis', 'database', and 'memory'.
+    # In multi-replica deployments, shared Redis or Database counters enforce
+    # cluster-wide limits, combined with reverse-proxy/ingress defense-in-depth.
     rate_limit_enabled: bool = True
+    rate_limit_backend: str = "auto"
     rate_limit_requests: int = 300
     rate_limit_window_seconds: int = 60
     rate_limit_auth_requests: int = 10
+    redis_url: str | None = None
 
     # Batch 12 · external client portal uses a separate session namespace/trust boundary.
     portal_session_cookie_name: str = "jl_client_session"

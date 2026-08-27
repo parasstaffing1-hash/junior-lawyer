@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -17,7 +17,7 @@ from app.models.document import Document, ProcessingStatus
 from app.models.document_page import DocumentPage
 from app.models.evidence import (
     BundleStatus, EvidenceBundle, EvidenceBundleItem, EvidenceExhibit, EvidenceGap, EvidenceIssueLink,
-    EvidenceItem, EvidenceKind, EvidenceLinkType, EvidenceReviewStatus, EvidenceStrength, EvidenceWitness,
+    EvidenceItem, EvidenceLinkType, EvidenceReviewStatus, EvidenceWitness,
     EvidenceWitnessLink, ExhibitStatus, GapStatus, IssueAuthorityLink, LitigationIssue, WitnessKind,
     WitnessPrepQuestion,
 )
@@ -329,8 +329,8 @@ async def graph(db: AsyncSession, actor: ActorContext, matter_id: UUID) -> dict:
     for i in issues: nodes.append({"id":f"issue:{i.id}","type":"issue","label":i.title,"metadata":{"priority":i.priority}})
     for e in items: nodes.append({"id":f"evidence:{e.id}","type":"evidence","label":e.title,"metadata":{"kind":e.kind.value,"strength":e.strength.value}})
     for w in witnesses: nodes.append({"id":f"witness:{w.id}","type":"witness","label":w.name,"metadata":{"kind":w.kind.value,"side":w.side}})
-    for l in issue_links: edges.append({"source":f"evidence:{l.evidence_item_id}","target":f"issue:{l.issue_id}","type":l.link_type.value,"metadata":{"confidence":l.confidence}})
-    for l in witness_links: edges.append({"source":f"witness:{l.witness_id}","target":f"evidence:{l.evidence_item_id}","type":l.relationship,"metadata":{"confidence":l.confidence}})
+    for link in issue_links: edges.append({"source":f"evidence:{link.evidence_item_id}","target":f"issue:{link.issue_id}","type":link.link_type.value,"metadata":{"confidence":link.confidence}})
+    for link in witness_links: edges.append({"source":f"witness:{link.witness_id}","target":f"evidence:{link.evidence_item_id}","type":link.relationship,"metadata":{"confidence":link.confidence}})
     authorities=list((await db.scalars(select(IssueAuthorityLink).where(IssueAuthorityLink.issue_id.in_([i.id for i in issues])))).all()) if issues else []
     for a in authorities:
         label=a.citation or a.authority_type.value

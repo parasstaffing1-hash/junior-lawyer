@@ -17,10 +17,19 @@ from app.models import *  # noqa: F401,F403
 from app.models.evidence import EvidenceItem, LitigationIssue
 from app.models.matter import Matter, MatterStatus
 from app.models.procedure import Hearing, HearingStatus
-from app.models.security import Organization, OrganizationMembership, OrganizationRole, SecurityUser
+from app.models.security import (
+    ConfidentialityLevel,
+    MatterAccessMode,
+    MatterSecurityProfile,
+    Organization,
+    OrganizationMembership,
+    OrganizationRole,
+    SecurityUser,
+)
 from app.services.intelligence import judges
 from app.services.security.context import ActorContext
 from app.services.security.crypto import hash_password
+from app.services.security.permissions import decide_matter_access
 
 
 @pytest.fixture
@@ -122,3 +131,156 @@ async def test_unknown_judge_profile_stays_building(db) -> None:
     assert profile.matters_appeared == 0
     # The profile still links to zero sources — nothing invented.
     assert profile.sources_json == []
+
+
+async def test_profiles_from_invisible_matters_are_not_returned(db) -> None:
+    """A profile whose sources are all matters the caller cannot see must be
+    hidden from list and fetch — its counts are aggregates over those matters."""
+    actor = await make_actor(db)
+    now = datetime.now(timezone.utc)
+
+    # A normal matter the actor can open (District Court, Delhi).
+    visible_matter = Matter(
+        title="Gupta v. Jain — specific performance",
+        court_name="District Court, Delhi",
+        jurisdiction="India",
+        organization_id=actor.organization_id,
+        status=MatterStatus.ACTIVE,
+    )
+    db.add(visible_matter)
+    await db.flush()
+    db.add(
+        Hearing(
+            matter_id=visible_matter.id,
+            court_name="District Court, Delhi",
+            judge_or_bench="Justice Kapoor",
+            scheduled_for=date(2026, 3, 2),
+            status=HearingStatus.ADJOURNED,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+    # A matter behind an explicit wall the actor has no grant for (a different
+    # court, so its judge's profile draws no visible hearings by accident).
+    walled_matter = Matter(
+        title="Mehta v. Mehta — confidential matter",
+        court_name="High Court of Delhi",
+        jurisdiction="India",
+        organization_id=actor.organization_id,
+        status=MatterStatus.ACTIVE,
+    )
+    db.add(walled_matter)
+    await db.flush()
+    db.add(
+        MatterSecurityProfile(
+            matter_id=walled_matter.id,
+            classification=ConfidentialityLevel.CONFIDENTIAL,
+            access_mode=MatterAccessMode.EXPLICIT,
+        )
+    )
+    db.add(
+        Hearing(
+            matter_id=walled_matter.id,
+            court_name="High Court of Delhi",
+            judge_or_bench="Justice Verma",
+            scheduled_for=date(2026, 4, 11),
+            status=HearingStatus.COMPLETED,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    await db.commit()
+
+    # Sanity: the actor genuinely cannot open the walled matter.
+    assert (await decide_matter_access(db, actor, walled_matter.id)).allowed is False
+
+    kapoor = await judges.build_profile(db, actor, name="Justice Kapoor", court_name="District Court, Delhi")
+    verma = await judges.build_profile(db, actor, name="Justice Verma", court_name="High Court of Delhi")
+    # The walled matter's hearing still lands in Verma's sources (the leak
+    # path) — the listing must hide the profile because of it.
+    assert any(str(walled_matter.id) == s["matter_id"] for s in verma.sources_json)
+
+    listed = await judges.list_profiles(db, actor)
+    listed_ids = {str(p.id) for p in listed}
+    assert str(kapoor.id) in listed_ids
+    assert str(verma.id) not in listed_ids
+
+    await judges.get_profile(db, actor, kapoor.id)  # no raise
+    try:
+        await judges.get_profile(db, actor, verma.id)
+        raise AssertionError("walled profile must be a 404, not returned")
+    except Exception as exc:  # HTTPException(404)
+        assert getattr(exc, "status_code", None) == 404
+
+
+async def test_citation_aggregate_records_matter_ids_not_issue_ids(db) -> None:
+    """The frequently-cited-authorities view must point at matters.
+
+    `matters_json` previously stored the *issue* id under the `matter_id` key,
+    so a lawyer following the link to verify a count landed on a row that is
+    not a matter at all. Two issues on one matter must also collapse to a
+    single matter entry rather than double-counting it.
+    """
+    from app.models.evidence import IssueAuthorityLink
+
+    actor = await make_actor(db)
+    matter = Matter(
+        title="Verma v. State — bail",
+        court_name="High Court of Delhi",
+        jurisdiction="India",
+        organization_id=actor.organization_id,
+        status=MatterStatus.ACTIVE,
+    )
+    db.add(matter)
+    await db.flush()
+
+    first = LitigationIssue(matter_id=matter.id, code="bail", title="Entitlement to bail")
+    second = LitigationIssue(matter_id=matter.id, code="delay", title="Delay in trial")
+    db.add_all([first, second])
+    await db.flush()
+
+    # The same authority cited on both issues of the same matter.
+    db.add_all(
+        [
+            IssueAuthorityLink(
+                issue_id=first.id,
+                citation="(2020) 5 SCC 1",
+                proposition="Bail is the rule",
+                verified=True,
+            ),
+            IssueAuthorityLink(
+                issue_id=second.id,
+                citation="(2020) 5 SCC 1",
+                proposition="Delay favours the accused",
+                verified=True,
+            ),
+        ]
+    )
+    now = datetime.now(timezone.utc)
+    db.add(
+        Hearing(
+            matter_id=matter.id,
+            court_name="High Court of Delhi",
+            judge_or_bench="Justice Verma",
+            scheduled_for=date(2026, 3, 3),
+            status=HearingStatus.COMPLETED,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    await db.commit()
+
+    profile = await judges.build_profile(
+        db, actor, name="Justice Verma", court_name="High Court of Delhi"
+    )
+    aggregates = await judges.profile_citations(db, actor, profile.id)
+    assert aggregates, "the cited authority should produce an aggregate"
+
+    entry = next(a for a in aggregates if a.citation_key == "(2020) 5 SCC 1")
+    recorded = [row["matter_id"] for row in entry.matters_json]
+    assert recorded == [str(matter.id)], (
+        "matters_json must carry the matter id once, not one entry per issue"
+    )
+    issue_ids = {str(first.id), str(second.id)}
+    assert not issue_ids.intersection(recorded), "issue ids must never appear as matter ids"

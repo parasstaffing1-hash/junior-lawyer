@@ -32,7 +32,7 @@ from app.db.base import Base
 from app.models import *  # noqa: F401,F403
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def client_with_a_confidential_draft():
     """One firm, one matter, one draft titled so a leak is unmistakable."""
     with TemporaryDirectory() as tmp:

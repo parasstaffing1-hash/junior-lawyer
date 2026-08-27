@@ -231,7 +231,6 @@ def promote_upload(staged: StagedUpload, *, matter_id: UUID, document_id: UUID) 
     if root not in destination.parents:
         raise RuntimeError("Refusing to write outside document storage root")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    import shutil
     shutil.move(str(staged.path), destination)
     return storage_key
 

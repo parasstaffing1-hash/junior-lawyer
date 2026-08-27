@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.crm import ConflictCandidate
-from app.models.matter import Matter
 from app.schemas.crm import (
     ClientCommunicationRead, ClientCreate, ClientDetail, ClientGrantCreate, ClientGrantRead, ClientMatterSummary, ClientNoteRead,
     ClientRead, ClientSecurityRead, ClientSecurityUpdate, ClientUpdate, CommunicationCreate, ConflictCandidateRead,

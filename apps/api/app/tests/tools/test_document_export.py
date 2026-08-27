@@ -1,7 +1,6 @@
 import io
 
 import fitz
-import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 

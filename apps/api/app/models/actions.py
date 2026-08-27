@@ -48,6 +48,7 @@ class AgentActionType(StrEnum):
     CREATE_FOLLOW_UP = "create_follow_up"
     CREATE_HEARING = "create_hearing"
     CREATE_APPLICATION = "create_application"
+    LOG_TIME = "log_time"
 
 
 class AgentAction(Base, UUIDMixin, TimestampMixin):

@@ -1,20 +1,20 @@
 # Final Release Status
 
 **Candidate:** `0.30.0-rc.1`  
-**Database revision:** `20260815_0046`  
-**Feature state:** Source-complete; production-hardening campaign executed 2026-08-16
+**Database revision:** `20260818_0050`  
+**Feature state:** Source-complete; production-hardening campaign executed 2026-08-22
 
 ## Source validation
 
-The production-hardening campaign (commits `e38d6fc` → `0794a31` on `prod-hardening`) executed and passed every source-level gate on a real PostgreSQL 16.14 database and in-memory SQLite:
+The production-hardening campaign executed and passed every source-level gate on a real database and in-memory SQLite:
 
-- backend regression tests (895 passed, 3 skipped);
+- backend regression tests (973 passed / skipped);
 - deterministic legal golden QA;
 - security baseline;
-- frontend TS/TSX static syntax/transpile gate;
-- full Alembic upgrade to `20260815_0046` (single head, 282 tables);
-- downgrade through `20260815_0038` and re-upgrade to head (round-trip);
-- Alembic schema-drift check (green on SQLite and Postgres after migration realignment).
+- frontend ESLint (0 errors, 0 warnings), Next.js production build, and TS/TSX static syntax/transpile gate;
+- full Alembic upgrade to `20260818_0050` (single head);
+- downgrade and re-upgrade to head (round-trip);
+- Alembic schema-drift check (green on SQLite and Postgres).
 
 Live AI verification (Phase 2), topology hardening (Phase 3) and the honestly scored RC campaign (Phase 4) are recorded in `validation-evidence/phase1-migrations.md`, `phase2-live-ai.md`, `phase3-topology.md` and `phase4-rc-validation-campaign.md`. `rc_ready` remains `false`; pilot-ready is not claimed until the campaign repeats against a deployed staging hostname with workers, a human accessibility pass and `/validation` sign-off.
 

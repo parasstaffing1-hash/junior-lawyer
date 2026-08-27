@@ -17,6 +17,7 @@ const items = [
   { key:"acts", label: "Acts", hi:"अधिनियम", href: "/acts", icon: BookIcon },
   { key:"research", label: "Research", hi:"कानूनी शोध", href: "/research", icon: BookIcon },
   { key:"legal-data", label: "Legal data", hi:"कानूनी डेटा", href: "/legal-data", icon: BookIcon },
+  { key:"citator", label: "Citator", hi:"मिसाल स्थिति", href: "/citator", icon: ScaleIcon },
   { key:"evidence", label: "Evidence", hi:"साक्ष्य", href: "/evidence", icon: ScaleIcon },
   { key:"knowledge", label: "Knowledge", hi:"ज्ञान", href: "/knowledge", icon: GridIcon },
   { key:"chat", label: "Ask", hi:"पूछें", href: "/chat", icon: SparklesIcon },

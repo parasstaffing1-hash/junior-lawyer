@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import re
 from urllib.parse import urlparse
 
 from app.db.url import prepare_database_url
@@ -35,6 +37,30 @@ def evaluate_runtime_readiness(settings) -> dict:
     add("storage_backend", str(settings.storage_backend).casefold() == "s3", "Production document storage should use S3-compatible object storage")
     add("storage_bucket", bool(settings.storage_s3_bucket) if str(settings.storage_backend).casefold() == "s3" else False, "Object-storage bucket must be configured")
     add("docs_disabled", not bool(settings.api_docs_enabled), "Interactive API docs should be disabled in production", critical=False)
+
+    if str(settings.app_env).casefold() == "production":
+        add("rate_limit_backend", str(getattr(settings, "rate_limit_backend", "auto")).casefold() == "redis", "Production rate limiting must use Redis backend (RATE_LIMIT_BACKEND=redis)")
+        from app.services.security.rate_limit import validate_redis_url
+        redis_url = getattr(settings, "redis_url", "") or ""
+        valid_redis, redis_reason = validate_redis_url(redis_url, is_production=True)
+        add("redis_url", valid_redis, f"Valid REDIS_URL required in production: {redis_reason}")
+    else:
+        backend = str(getattr(settings, "rate_limit_backend", "auto")).casefold()
+        add("rate_limit_backend", backend in {"auto", "redis", "memory", "database"}, "RATE_LIMIT_BACKEND must be valid (auto, redis, memory, database)", critical=False)
+
+    image_vars = ["POSTGRES_IMAGE", "REDIS_IMAGE", "ALPINE_IMAGE", "CADDY_IMAGE", "MINIO_IMAGE", "MINIO_MC_IMAGE"]
+    for img_var in image_vars:
+        img_val = os.environ.get(img_var, "")
+        if img_val:
+            is_moving = ":latest" in img_val or "@sha256:" not in img_val
+            has_valid_sha = bool(re.search(r"@sha256:[a-fA-F0-9]{64}", img_val))
+            passed = not is_moving and has_valid_sha
+            add(
+                f"image_digest_{img_var.lower()}",
+                passed,
+                f"{img_var} must be pinned by immutable sha256 digest (no moving tags/latest)",
+                critical=True,
+            )
 
     critical_failed = [row for row in checks if row["critical"] and not row["passed"]]
     return {

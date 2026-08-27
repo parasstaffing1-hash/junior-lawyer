@@ -61,7 +61,8 @@ export function SearchWorkspace() {
     void getSavedSearches().then(setSaved).catch(() => undefined);
     void refreshIndexHealth().catch(() => undefined);
   }, []);
-  useEffect(() => { if (initial.trim()) void runSearch(initial); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initial.trim()) void runSearch(initial); }, []);
 
   async function runSearch(value = query, selected = scopes) {
     const clean = value.trim(); if (!clean) { setData(null); return; }

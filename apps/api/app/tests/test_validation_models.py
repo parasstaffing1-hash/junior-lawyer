@@ -4,7 +4,7 @@ from app.db.base import Base
 
 def test_batch28_schema_contains_release_candidate_validation_tables():
     names = set(Base.metadata.tables)
-    assert len(names) == 281
+    assert len(names) == 290
     assert {
         "validation_campaigns",
         "validation_scenarios",

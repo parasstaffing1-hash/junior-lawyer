@@ -1,4 +1,7 @@
-# AI Junior Lawyer 0.29.0-rc.1 — Independent Validation Report
+> [!NOTE]
+> **HISTORICAL / SUPERSEDED REPORT:** This document records the historical validation audit for version `0.29.0-rc.1` (Batch 29). Current release candidate `0.30.0-rc.1` and database revision `20260818_0050` status is maintained in `FINAL_RELEASE_STATUS.md`, `RELEASE.md`, and `RELEASE_CANDIDATE.md`.
+
+# AI Junior Lawyer 0.29.0-rc.1 — Independent Validation Report (Historical)
 
 Validation date: 8 August 2026  
 Validator role: independent architecture, security, QA, DevOps, legal-tech, and release review

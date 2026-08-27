@@ -28,9 +28,7 @@ from app.models.evidence import (
 )
 from app.models.intelligence import (
     ContradictionStatus,
-    FactStatus,
     MatterContradiction,
-    MatterFact,
     MatterStatement,
 )
 from app.models.security import MatterAccessLevel
@@ -105,8 +103,6 @@ async def build_examination_plan(
         if item_ids
         else []
     )
-    item_by_id = {item.id: item for item in items}
-
     # Issue map for the evidence this witness is linked to — what the file says
     # their testimony will be used to prove.
     issue_ids = set()
@@ -157,12 +153,11 @@ async def build_examination_plan(
     )
 
     questions: list[dict] = []
-    document_ids = {i.document_id for i in items if i.document_id}
 
     if phase in {ExaminationPhase.EXAMINATION_IN_CHIEF, "all"}:
         for item in items[:15]:
             issue = issue_by_id.get(
-                next((l.issue_id for l in issue_links if l.evidence_item_id == item.id), None)
+                next((link.issue_id for link in issue_links if link.evidence_item_id == item.id), None)
             )
             questions.append(
                 {

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 from datetime import datetime, timezone
@@ -8,7 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, desc, select
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.qa import (
@@ -30,7 +29,7 @@ from app.models.qa import (
 from app.services.qa.evaluators import canonical_hash, category_scores, evaluate_probe, evaluate_release_gate
 from app.services.security.context import ActorContext
 
-APP_VERSION = "0.29.0-rc.1"
+APP_VERSION = "0.30.0-rc.1"
 MANAGER_ROLES = {"owner", "admin", "partner"}
 
 

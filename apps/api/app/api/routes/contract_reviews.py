@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.contract import ContractType
-from app.models.contract_review import ReviewFindingStatus
 from app.schemas.contract_review import (
     ClauseDecisionUpdate,
     ContractReviewListItem,

@@ -1,11 +1,10 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.core.config import settings
 from app.services.procedure import diary as diary_service
 from app.services.procedure import reminders as reminder_service
 from app.services.security.context import ActorContext

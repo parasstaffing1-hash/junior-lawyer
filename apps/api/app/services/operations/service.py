@@ -1,21 +1,20 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.matter import Matter
 from app.models.operations import (
-    ChangeSeverity, CourtCaseChange, CourtCaseSnapshot, CourtCaseTracker, CourtChangeType,
-    CourtTrackerStatus, NotificationChannel, NotificationStatus, OperationsPreference,
+    ChangeSeverity, CourtCaseChange, CourtCaseSnapshot, CourtCaseTracker, CourtTrackerStatus, NotificationChannel, NotificationStatus, OperationsPreference,
     WorkflowEscalation, WorkflowEvent, WorkflowNotification, WorkflowRun, WorkflowRunStatus,
     WorkflowTask, WorkflowTaskPriority, WorkflowTaskStatus, WorkflowTemplate,
     WorkflowTemplateStatus,
 )
-from app.models.procedure import DeadlineStatus, Hearing, HearingStatus, MatterDeadline
+from app.models.procedure import Hearing, HearingStatus, MatterDeadline
 from app.models.security import MembershipStatus, OrganizationMembership, OrganizationRole, SecurityUser
 from app.schemas.operations import (
     CourtSnapshotCreate, CourtTrackerCreate, OperationsPreferenceUpdate, SweepRequest,

@@ -6,7 +6,6 @@
  *
  *     cd apps/api && python scripts/generate_web_types.py ../web/lib/generated-types.ts
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export interface AIBudget {
   max_input_tokens: number;

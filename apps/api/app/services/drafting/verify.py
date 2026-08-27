@@ -25,17 +25,15 @@ weighted blend. The score lives on the draft as `metadata_json.trust_score`
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from uuid import UUID
+from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document
 from app.models.drafting import LegalDraft, LegalDraftSection, LegalDraftSource
 from app.models.evidence import EvidenceItem
 from app.models.intelligence import FactType, MatterFact, TimelineEvent
-from app.models.matter import Matter, MatterParty
+from app.models.matter import MatterParty
 from app.services.research.service import verify_citation
 
 
@@ -91,7 +89,6 @@ async def verify_draft(db: AsyncSession, draft: LegalDraft) -> dict:
     breakdown. Deterministic and idempotent: same file in, same score out.
     """
     findings: list[TrustFinding] = []
-    matter = await db.get(Matter, draft.matter_id)
     draft_sections = await _sections(db, draft)
     body = _body_sections(draft_sections)
     sections = {section.section_key: section for section in draft_sections}
@@ -103,6 +100,7 @@ async def verify_draft(db: AsyncSession, draft: LegalDraft) -> dict:
     findings += await _check_annexures(db, draft, body)
     findings += _check_missing_elements(draft, sections)
     findings += await _check_citations(db, draft, body)
+    findings += await _check_authority_health(db, draft, body)
 
     score = _trust_score(findings)
     return {
@@ -158,6 +156,41 @@ async def _check_party_names(db: AsyncSession, draft: LegalDraft, body: str) -> 
     return findings
 
 
+def _amount_numbers(text: str) -> set[float]:
+    """Canonical numeric amounts in a text. MONEY_RE captures the digits of
+    every rupee-style figure (and bare 4+ digit numbers); commas are stripped
+    so `1,00,000` and `100000` compare equal."""
+    numbers: set[float] = set()
+    for match in MONEY_RE.finditer(text or ""):
+        group = next((g for g in match.groups() if g), None)
+        if not group:
+            continue
+        try:
+            numbers.add(_clean_number(group))
+        except ValueError:
+            continue
+    return numbers
+
+
+def _currency_marked_numbers(text: str) -> set[float]:
+    """Only the figures written with an explicit currency marker.
+
+    MONEY_RE's first three groups are the marked forms (₹ / Rs / INR); the
+    fourth is a bare run of digits, which in a pleading is far more often a
+    year, a section number or a clause reference than an amount. Callers that
+    must not raise false alarms on small numbers use this instead."""
+    numbers: set[float] = set()
+    for match in MONEY_RE.finditer(text or ""):
+        marked = next((g for g in match.groups()[:3] if g), None)
+        if not marked:
+            continue
+        try:
+            numbers.add(_clean_number(marked))
+        except ValueError:
+            continue
+    return numbers
+
+
 async def _check_amounts(db: AsyncSession, draft: LegalDraft, body: str) -> list[TrustFinding]:
     findings: list[TrustFinding] = []
     money_facts = list(
@@ -167,25 +200,54 @@ async def _check_amounts(db: AsyncSession, draft: LegalDraft, body: str) -> list
             )
         ).all()
     )
-    draft_amounts = [m.group(0) for m in MONEY_RE.finditer(body)]
     if not money_facts:
         return findings
-    fact_text = " ".join(f"{f.label} {f.value_text}" for f in money_facts)
-    fact_norm = _norm_name(fact_text)
-    # A recorded money fact whose value never appears in the draft is a risk —
-    # unless the draft is a notice/reply that wouldn't state it.
+    # Extract every figure the draft actually states, then compare against the
+    # recorded facts numerically — a draft that writes `100000` for a recorded
+    # `₹ 1,00,000` is consistent, which raw substring matching would flag.
+    draft_numbers = _amount_numbers(body)
     for fact in money_facts:
-        value = _norm_name(str(fact.value_text))
-        if len(value) < 2:
+        value = str(fact.value_text or "")
+        recorded_numbers = _amount_numbers(value)
+        if recorded_numbers:
+            missing = recorded_numbers.isdisjoint(draft_numbers)
+        else:
+            # No parseable figure in the recorded value (e.g. "principal");
+            # fall back to label/text matching.
+            value_norm = _norm_name(value)
+            missing = len(value_norm) >= 2 and value_norm not in _norm_name(body)
+        if not missing:
             continue
-        if value in fact_norm and value not in _norm_name(body):
-            findings.append(TrustFinding(
-                "amount.recorded.missing",
-                f"Recorded amount not reflected: {fact.label}",
-                f"The file records {fact.label} = {fact.value_text} but the draft does not state this figure.",
-                "medium",
-                "facts",
-            ))
+        findings.append(TrustFinding(
+            "amount.recorded.missing",
+            f"Recorded amount not reflected: {fact.label}",
+            f"The file records {fact.label} = {fact.value_text} but the draft does not state this figure.",
+            "medium",
+            "facts",
+        ))
+
+    # The converse, and the more dangerous direction: a figure asserted in the
+    # draft that no recorded fact backs. A number a court reads as pleaded must
+    # trace to something on the file, so this is high rather than medium.
+    recorded_numbers: set[float] = set()
+    for fact in money_facts:
+        recorded_numbers |= _amount_numbers(str(fact.value_text or ""))
+    marked_in_draft = _currency_marked_numbers(body)
+    for number in sorted(draft_numbers - recorded_numbers):
+        # A bare run of digits is only treated as an amount once it is large
+        # enough that a year or a section number is implausible; below that it
+        # must have carried a currency marker to count.
+        if number < 10000 and number not in marked_in_draft:
+            continue
+        rendered = f"{number:,.0f}" if number == int(number) else f"{number:,.2f}"
+        findings.append(TrustFinding(
+            "amount.draft.unbacked",
+            f"Amount in the draft is not on the file: {rendered}",
+            f"The draft states {rendered} but no recorded money fact carries this figure. "
+            "Record the amount as a matter fact, or correct the draft.",
+            "high",
+            "facts",
+        ))
     return findings
 
 
@@ -319,6 +381,87 @@ async def _check_citations(db: AsyncSession, draft: LegalDraft, body: str) -> li
                 "high",
                 "grounds",
             ))
+    return findings
+
+
+async def _check_authority_health(
+    db: AsyncSession, draft: LegalDraft, body: str
+) -> list[TrustFinding]:
+    """Flag citations to authorities the citator records as damaged.
+
+    This never blocks a draft. It reports what later courts did, quotes the
+    sentence they did it in, and says plainly when no lawyer has confirmed the
+    reading — the decision to cite anyway stays with the lawyer, as everywhere
+    else in this product.
+
+    Only resolved citations are checked. An unresolvable citation is already
+    reported by `_check_citations`, and guessing at authority health for a case
+    we could not identify would be worse than silence.
+    """
+    from app.models.citator import AuthorityHealth, JudgmentAuthorityStatus
+    from app.services.research.citations import parse_citations
+
+    findings: list[TrustFinding] = []
+    if not CITATION_RE.search(body):
+        return findings
+
+    seen: set[str] = set()
+    for parsed in parse_citations(body)[:10]:
+        if parsed.raw in seen:
+            continue
+        seen.add(parsed.raw)
+        result = await verify_citation(db, parsed.raw)
+        if result.get("status") != "resolved":
+            continue
+        match = result["matches"][0]
+        status = await db.scalar(
+            select(JudgmentAuthorityStatus).where(
+                JudgmentAuthorityStatus.judgment_id == match["judgment_id"]
+            )
+        )
+        if status is None or status.health in {AuthorityHealth.GOOD, AuthorityHealth.UNKNOWN}:
+            continue
+
+        unverified = status.treatment_count - status.verified_count
+        caveat = (
+            " This reading is machine-derived and no lawyer has confirmed it yet."
+            if unverified and status.verified_count == 0
+            else ""
+        )
+        if status.health is AuthorityHealth.OVERRULED:
+            findings.append(
+                TrustFinding(
+                    "authority.overruled",
+                    f"Draft cites an authority recorded as overruled: {match['case_title']}",
+                    f"{parsed.raw} resolves to {match['case_title']}, which the citator records "
+                    f"as overruled by {status.overruled_count} later judgment(s). "
+                    f"{status.summary or ''}{caveat}".strip(),
+                    "high",
+                    "grounds",
+                )
+            )
+        elif status.health is AuthorityHealth.NEGATIVE:
+            findings.append(
+                TrustFinding(
+                    "authority.negative",
+                    f"Draft cites an authority treated negatively: {match['case_title']}",
+                    f"{parsed.raw} resolves to {match['case_title']}. "
+                    f"{status.summary or ''}{caveat}".strip(),
+                    "high",
+                    "grounds",
+                )
+            )
+        else:  # CAUTION — mixed treatment
+            findings.append(
+                TrustFinding(
+                    "authority.caution",
+                    f"Authority has mixed later treatment: {match['case_title']}",
+                    f"{parsed.raw} resolves to {match['case_title']}. "
+                    f"{status.summary or ''}{caveat}".strip(),
+                    "medium",
+                    "grounds",
+                )
+            )
     return findings
 
 

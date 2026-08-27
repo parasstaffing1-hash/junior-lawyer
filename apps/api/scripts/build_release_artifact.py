@@ -20,9 +20,9 @@ if str(ROOT / "apps" / "api") not in sys.path:
 
 from app.services.release.engine import build_release_manifest, safe_release_filename
 
-EXCLUDED_DIRS = {".git", ".pytest_cache", "__pycache__", "node_modules", ".next", "data", "validation-output", ".venv", "venv"}
+EXCLUDED_DIRS = {".git", ".pytest_cache", "__pycache__", "node_modules", ".next", "data", "validation-output", ".venv", "venv", "release-artifacts", "artifacts", ".claude", ".freebuff", "vendor"}
 EXCLUDED_NAMES = {".env", "junior_lawyer.db", "rc-local-gate.json", "release-source-gate.json", "security-baseline-report.json", "playwright-report.json"}
-EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".db", ".sqlite", ".sqlite3"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".db", ".sqlite", ".sqlite3", ".zip", ".tar", ".gz"}
 FIXED_ZIP_TIME = (2020, 1, 1, 0, 0, 0)
 
 
@@ -47,17 +47,24 @@ def sha256(path: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="0.29.0-rc.1")
+    parser.add_argument("--version", default="0.30.0-rc.1")
     parser.add_argument("--build-ref")
-    parser.add_argument("--database-revision", default="20260808_0028")
+    parser.add_argument("--database-revision", default="20260818_0050")
     parser.add_argument("--output-dir", default=str(ROOT.parent))
     args = parser.parse_args()
 
     output = Path(args.output_dir).resolve(); output.mkdir(parents=True, exist_ok=True)
     basename = safe_release_filename(f"ai-junior-lawyer-{args.version}-source")
     zip_path = output / f"{basename}.zip"
-    files = sorted(path for path in ROOT.rglob("*") if path.is_file() and eligible(path))
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    files: list[Path] = []
+    for root_dir, dirs, filenames in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS and not d.startswith(".")]
+        for fn in filenames:
+            fp = Path(root_dir) / fn
+            if eligible(fp):
+                files.append(fp)
+    files.sort()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for path in files:
             relative = path.relative_to(ROOT).as_posix()
             info = zipfile.ZipInfo(f"ai-junior-lawyer/{relative}", FIXED_ZIP_TIME)

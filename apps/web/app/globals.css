@@ -2260,3 +2260,171 @@ a.tool-card:hover { border-color: #cfd8d2; box-shadow: var(--shadow); }
   .standing-head { flex-direction: column; gap: 6px; }
   .standing-score { text-align: left; }
 }
+
+/* Notion-inspired authentication surface ---------------------------------- */
+.auth-shell {
+  min-height: 100vh;
+  background: #fbfbfa;
+}
+
+.auth-page {
+  min-height: 100vh;
+  grid-template-columns: minmax(0, .92fr) minmax(420px, 1.08fr);
+  background: #fbfbfa;
+}
+
+.auth-brand-panel {
+  padding: 64px clamp(38px, 6vw, 88px);
+  background: #f7f7f5;
+  color: #262625;
+  border-right: 1px solid #e9e9e7;
+}
+
+.auth-brand-panel::after {
+  border-color: rgba(38, 38, 37, .07);
+}
+
+.auth-brand-panel .eyebrow {
+  color: #9b9a96;
+  letter-spacing: .05em;
+}
+
+.auth-brand-panel h1 {
+  max-width: 570px;
+  margin: 14px 0 0;
+  font: 700 clamp(34px, 4vw, 56px)/1.05 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.045em;
+}
+
+.auth-brand-panel p {
+  max-width: 560px;
+  margin: 18px 0 0;
+  color: #787774;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.auth-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  background: #262625;
+  color: #fff;
+}
+
+.auth-trust-list {
+  gap: 9px;
+}
+
+.auth-trust-list span {
+  color: #787774;
+  font-size: 12px;
+}
+
+.auth-trust-list svg {
+  color: #3d6b57;
+}
+
+.auth-form-panel {
+  padding: 44px 28px;
+  background: #fbfbfa;
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  gap: 16px;
+  padding: 28px;
+  border: 1px solid #e9e9e7;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.auth-card-head {
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.auth-mini-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: #f0f0ee;
+  color: #262625;
+  font-size: 12px;
+}
+
+.auth-card h2 {
+  font: 700 22px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+
+.auth-card p {
+  font-size: 12px;
+}
+
+.auth-card label {
+  gap: 7px;
+  color: #373735;
+  font-size: 12px;
+}
+
+.auth-card label > span {
+  color: #9b9a96;
+  font-size: 11px;
+}
+
+.auth-card input,
+.auth-card select {
+  height: 42px;
+  border-color: #e0e0dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #262625;
+  font-size: 13px;
+}
+
+.auth-card input:focus,
+.auth-card select:focus {
+  border-color: #9b9a96;
+  box-shadow: 0 0 0 3px rgba(61, 107, 87, .1);
+}
+
+.auth-submit {
+  height: 40px;
+  margin-top: 4px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.auth-error {
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.auth-setup-link {
+  color: #787774;
+  font-size: 12px;
+}
+
+@media (max-width: 1050px) {
+  .auth-brand-panel {
+    min-height: 320px;
+    padding: 42px;
+  }
+}
+
+@media (max-width: 720px) {
+  .auth-brand-panel {
+    min-height: 300px;
+    padding: 34px 26px;
+  }
+
+  .auth-form-panel {
+    padding: 28px 16px;
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
+}

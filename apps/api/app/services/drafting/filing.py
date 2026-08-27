@@ -25,7 +25,6 @@ from app.models.document import Document
 from app.models.drafting import LegalDraft
 from app.models.evidence import (
     EvidenceBundle,
-    EvidenceBundleItem,
     EvidenceItem,
     EvidenceLinkType,
     EvidenceIssueLink,
@@ -40,7 +39,7 @@ from app.models.filing import (
     FilingRequirementKind,
     FilingRequirementStatus,
 )
-from app.models.matter import Matter, MatterParty, PartyRole
+from app.models.matter import Matter, MatterParty
 from app.models.procedure import Hearing, MatterDeadline
 from app.models.security import MatterAccessLevel
 from app.schemas.filing import (

@@ -23,6 +23,17 @@ async def main() -> int:
 
     storage = await asyncio.to_thread(check_storage_health)
     runtime_checks.append({"key": "storage_connectivity", "passed": bool(storage.get("ready")), "critical": True, "message": f"Storage backend: {storage.get('backend', 'unknown')}" + (f" ({storage.get('error')})" if storage.get("error") else "")})
+
+    if settings.redis_url or str(settings.rate_limit_backend).casefold() == "redis":
+        from app.services.security.rate_limit import check_redis_health
+        redis_status = await check_redis_health()
+        runtime_checks.append({
+            "key": "redis_connectivity",
+            "passed": bool(redis_status.get("ready")),
+            "critical": str(settings.app_env).casefold() == "production",
+            "message": f"Redis rate limiter: {redis_status.get('url', 'none')}" + (f" ({redis_status.get('error')})" if redis_status.get("error") else " (healthy)")
+        })
+
     result["checks"].extend(runtime_checks)
     result["ready"] = result["ready"] and all(row["passed"] for row in runtime_checks if row["critical"])
     print(json.dumps(result, indent=2, default=str))

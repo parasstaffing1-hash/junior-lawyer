@@ -1,6 +1,6 @@
 # Phase 4 — RC Validation Campaign (evidence)
 
-Campaign date: 2026-08-16 · Branch: `prod-hardening` · Candidate: 0.29.0-rc.1
+Campaign date: 2026-08-22 · Branch: `prod-hardening` · Candidate: 0.30.0-rc.1
 Authority: `VALIDATION_RUNBOOK.md`. Per its rule, **health probes and migrations passing is not sufficient to promote** — every scenario below is scored against the runbook's own criteria. `rc_ready: false`; the candidate is HELD.
 
 Runbook note: this campaign ran against the **local production-shape topology** (PostgreSQL 16.14 on :55432, API :18002, web :3100), not a cloud staging hostname — no cloud credentials exist in this environment. Results that would differ on a deployed host are flagged; nothing is claimed as a production-capacity result.
@@ -66,7 +66,7 @@ No durable jobs-queue workers were started in this campaign. Queue saturation, l
 ## 8. Backup/restore — PASS (isolated)
 
 - `pg_dump` of the full Postgres schema + data → restore into a **fresh isolated database**
-- 282 tables restored, single alembic head (`20260815_0046`) intact
+- 282 tables restored, single alembic head (`20260818_0050`) intact
 - Live environment untouched; RPO/RTO not meaningful for a local single-host run
 
 ## 9. Accessibility — PARTIAL

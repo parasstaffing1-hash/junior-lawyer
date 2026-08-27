@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "junior-lawyer-api"
-version = "0.29.0-rc.1"
+version = "0.30.0-rc.1"
 description = "Deterministic-first bilingual AI Junior Lawyer API"
 requires-python = ">=3.12"
 dependencies = [
@@ -24,6 +24,7 @@ dependencies = [
   "alembic>=1.14,<2",
   "boto3>=1.35,<2",
   "httpx>=0.28,<1",
+  "redis>=5.0,<6",
   "google-api-python-client>=2.0,<3",
   "google-auth>=2.0,<3",
 ]

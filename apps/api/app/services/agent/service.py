@@ -32,7 +32,6 @@ from app.models.agent import (
     AgentStepStatus,
 )
 from app.models.case_lookup import SavedCase, SavedCaseOrder
-from app.models.drafting import LegalDraft, LegalDraftStatus
 from app.models.evidence import IssueAuthorityLink, LitigationIssue
 from app.models.matter import MatterApplication, MatterApplicationStatus
 from app.models.medical import DamagesLedger, MedicalChronology, MedicalGap
@@ -403,12 +402,12 @@ async def _step_authorities_bundle(db: AsyncSession, matter_id: UUID) -> dict:
                 "authority_count": len(issue_links),
                 "authorities": [
                     {
-                        "citation": l.citation,
-                        "authority_type": str(l.authority_type),
-                        "proposition": l.proposition,
-                        "verified": l.verified,
+                        "citation": link.citation,
+                        "authority_type": str(link.authority_type),
+                        "proposition": link.proposition,
+                        "verified": link.verified,
                     }
-                    for l in issue_links
+                    for link in issue_links
                 ],
             }
         )
@@ -549,6 +548,18 @@ async def propose_plan(
     catalogue_text = "; ".join(
         f"{item['key']} ({item['label']}, {item['kind']})" for item in STEP_CATALOGUE
     )
+    # The plan must be chosen against the actual file, not the goal alone —
+    # the model sees the matter title, strategy and open questions so it does
+    # not propose steps for issues the file does not raise.
+    context_bits = [f"Matter: {matter.title}"]
+    if mem.strategy_notes:
+        context_bits.append(f"Recorded strategy: {mem.strategy_notes[:400]}")
+    if mem.issues_json:
+        labels = [str(i.get("label") or i.get("key") or "") for i in mem.issues_json[:8]]
+        context_bits.append(f"Issues in play: {', '.join(labels)}")
+    if mem.open_questions_json:
+        context_bits.append(f"Open questions the file cannot yet answer: {len(mem.open_questions_json)}")
+    matter_context = "\n".join(context_bits)
     ai_on = await _ai_available(allow_remote=allow_remote)
     proposed_by = "deterministic-fallback"
     plan: list[str] | None = None
@@ -562,6 +573,7 @@ async def propose_plan(
                     task_type=AITaskType.RESEARCH_SYNTHESIS,
                     query=(
                         f"The lawyer's goal for this matter is: {goal}\n\n"
+                        f"Matter context:\n{matter_context}\n\n"
                         "Available agent steps (key — label, kind):\n"
                         f"{catalogue_text}\n\n"
                         "Choose an ordered list of step keys, at most 12, that best "

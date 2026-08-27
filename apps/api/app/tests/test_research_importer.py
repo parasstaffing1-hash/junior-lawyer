@@ -6,7 +6,7 @@ aiosqlite = pytest.importorskip("aiosqlite", reason="aiosqlite is declared by th
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.db.base import Base
-from app.models.legal_corpus import CitationResolutionStatus, CourtLevel, JudgmentCitation
+from app.models.legal_corpus import CitationResolutionStatus, CourtLevel
 from app.schemas.research import (
     CorpusSearchRequest,
     JudgmentImportParagraph,

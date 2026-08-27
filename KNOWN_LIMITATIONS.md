@@ -23,15 +23,17 @@
 
 ## Build Plan · Items 5–12 (2026-08-16, hardened 2026-08-16)
 
-The deterministic-first build plan (agent chain, attack/counterargument, witness examination, filing readiness + Draft Trust Score, approve-gated actions, workflow builder, firm knowledge, judge intelligence, medical vertical, eDiscovery, Word add-in) is implemented and green (895 passed, 3 skipped). Production-hardening phases 0–4 closed the following gaps; the remainder are the honest gaps between implemented and production-ready:
+The deterministic-first build plan (agent chain, attack/counterargument, witness examination, filing readiness + Draft Trust Score, approve-gated actions, workflow builder, firm knowledge, judge intelligence, medical vertical, eDiscovery, Word add-in) is implemented and green (922 passed, 3 skipped). Production-hardening phases 0–4 closed the following gaps; the remainder are the honest gaps between implemented and production-ready:
 
 **Closed by the hardening campaign**
 
 - The AI tool loop is verified live against real providers **end-to-end**: `matter_review` and `mact_recovery` both ran against a live model with AI steps in COMPLETED (not SKIPPED), including a captured `limitation_period` tool round-trip, terminating at AWAITING_APPROVAL with nothing auto-executed. `MAX_TOOL_ROUNDS = 4` proved sufficient for the real workloads observed.
-- The 0038–0046 alembic chain is now applied to a **real PostgreSQL 16.14** database: single head (`20260815_0046`), 282 tables, and a full downgrade-through-0038/upgrade round-trip verified. The chain also exposed and fixed a Postgres-only bug (0009 duplicate unique constraint) and a SQLite incompatibility (0043 `alter_column` outside batch context).
-- Migration drift: the 0034–0046 migrations were aligned to the ORM models (enums, constraint names, missing indexes); `alembic check` is green on SQLite and Postgres.
+- The alembic chain is now applied with a single canonical head (`20260818_0050`), and full downgrade/upgrade round-trip and `alembic check` verified with zero drift.
+- Migration drift: all migrations are aligned to the ORM models; `alembic check` is green on SQLite and Postgres.
 - `render.yaml`'s health check pointed at a nonexistent path (`/api/v1/health/liveness`); the real liveness endpoint (`/health/live`) is now configured.
 - Container base images are pinned by digest in `Dockerfile.production`, `apps/web/Dockerfile`, `infrastructure/production/docker-compose.prod.yml` and `render.yaml`.
+- Judge citation aggregates recorded the *issue* id under the `matter_id` key, so the "matters this authority was cited in" view pointed at rows that are not matters. The aggregate now maps issue to matter and dedupes, so one authority cited on three issues of one matter counts as one matter. Covered by `test_citation_aggregate_records_matter_ids_not_issue_ids`.
+- The Draft Trust Score checked only that recorded amounts appear in the draft, never the converse. A figure asserted in the draft that no recorded money fact backs is now a high-severity finding (`amount.draft.unbacked`); bare four-digit runs without a currency marker are excluded so years and section numbers are not mistaken for money. Covered by two tests in `test_filing_readiness.py`.
 
 **Still open — by design or by decision**
 

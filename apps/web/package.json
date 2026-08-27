@@ -1,12 +1,12 @@
 {
   "name": "junior-lawyer-web",
-  "version": "0.29.0-rc.1",
+  "version": "0.30.0-rc.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint app components lib",
     "test:e2e": "playwright test"
   },
   "dependencies": {

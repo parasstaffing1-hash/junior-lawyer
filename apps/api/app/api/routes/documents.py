@@ -47,7 +47,7 @@ async def upload_document(
     document = await service.upload_document(db, matter_id=matter_id, upload=file, allow_ocr=ocr, process_now=not use_background)
     if use_background and actor is not None:
         first = await jobs_service.enqueue(db, actor, kind=JobKind.DOCUMENT_REPROCESS, payload={"document_id": str(document.id), "allow_ocr": ocr}, priority=JobPriority.NORMAL, matter_id=matter_id, resource_type="document", resource_id=document.id, idempotency_key=f"process:{document.id}:{document.sha256}")
-        intel = await jobs_service.enqueue(db, actor, kind=JobKind.MATTER_INTELLIGENCE_REBUILD, payload={"matter_id": str(matter_id)}, matter_id=matter_id, resource_type="matter", resource_id=matter_id, depends_on=[first.id])
+        await jobs_service.enqueue(db, actor, kind=JobKind.MATTER_INTELLIGENCE_REBUILD, payload={"matter_id": str(matter_id)}, matter_id=matter_id, resource_type="matter", resource_id=matter_id, depends_on=[first.id])
         await jobs_service.enqueue(db, actor, kind=JobKind.SEARCH_DOCUMENT_REINDEX, payload={"document_id": str(document.id)}, matter_id=matter_id, resource_type="document", resource_id=document.id, depends_on=[first.id])
     return document
 
@@ -169,7 +169,7 @@ async def reprocess_document(
     document=await service.get_document(db,document_id)
     document.processing_status=ProcessingStatus.PENDING; document.processing_error=None; await db.commit(); await db.refresh(document)
     first=await jobs_service.enqueue(db,actor,kind=JobKind.DOCUMENT_REPROCESS,payload={"document_id":str(document_id),"allow_ocr":ocr},matter_id=document.matter_id,resource_type="document",resource_id=document.id)
-    intel=await jobs_service.enqueue(db,actor,kind=JobKind.MATTER_INTELLIGENCE_REBUILD,payload={"matter_id":str(document.matter_id)},matter_id=document.matter_id,resource_type="matter",resource_id=document.matter_id,depends_on=[first.id])
+    await jobs_service.enqueue(db,actor,kind=JobKind.MATTER_INTELLIGENCE_REBUILD,payload={"matter_id":str(document.matter_id)},matter_id=document.matter_id,resource_type="matter",resource_id=document.matter_id,depends_on=[first.id])
     await jobs_service.enqueue(db,actor,kind=JobKind.SEARCH_DOCUMENT_REINDEX,payload={"document_id":str(document.id)},matter_id=document.matter_id,resource_type="document",resource_id=document.id,depends_on=[first.id])
     return service.to_document_read(await service.get_document(db,document_id))
 

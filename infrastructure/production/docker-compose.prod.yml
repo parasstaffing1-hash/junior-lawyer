@@ -3,7 +3,7 @@ name: junior-lawyer-production
 x-api-env: &api-env
   APP_ENV: production
   DEBUG: "false"
-  APP_VERSION: ${APP_VERSION:-0.29.0-rc.1}
+  APP_VERSION: ${APP_VERSION:-0.30.0-rc.1}
   BUILD_REF: ${BUILD_REF:-local-production}
   COMMIT_REF: ${COMMIT_REF:-unknown}
   API_DOCS_ENABLED: "false"
@@ -25,6 +25,9 @@ x-api-env: &api-env
   SECURITY_ENFORCE_AUTH: "true"
   SECURITY_COOKIE_SECURE: "true"
   SECURITY_COOKIE_SAMESITE: lax
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_BACKEND: redis
+  REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0}
   SECURITY_AUDIT_HMAC_KEY: ${SECURITY_AUDIT_HMAC_KEY:?Set SECURITY_AUDIT_HMAC_KEY}
   SECURITY_PRIVACY_HASH_KEY: ${SECURITY_PRIVACY_HASH_KEY:?Set SECURITY_PRIVACY_HASH_KEY}
   SECURITY_BOOTSTRAP_SECRET: ${SECURITY_BOOTSTRAP_SECRET:-}
@@ -46,6 +49,23 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U junior_lawyer -d junior_lawyer"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    # Pinned by digest (2026-08-16); override REDIS_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${REDIS_IMAGE:-redis:7-alpine@sha256:594380f2d4ee7e3ab3db419c8f0fc441961a8efcfb21952f4c6e61baef2408b0}
+    restart: unless-stopped
+    command: ["sh", "-c", "redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -88,7 +108,9 @@ services:
     networks: [backend]
 
   volume-init:
-    image: ${ALPINE_IMAGE:-alpine:3}
+    # Pinned by digest (2026-08-16); override ALPINE_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${ALPINE_IMAGE:-alpine:3@sha256:beefdbd8a1da6d2915566fde3609b7ff8500bec7379207e4c274b711e921d7b0}
     user: "0:0"
     command: ["sh", "-ec", "chown -R 10001:10001 /data/staging /data/backups /data/api-cache /data/worker-cache"]
     volumes:
@@ -131,6 +153,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     networks: [backend]
 
   worker:
@@ -193,7 +217,9 @@ services:
     networks: [backend]
 
   caddy:
-    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    # Pinned by digest (2026-08-16); override CADDY_IMAGE only with an
+    # approved immutable digest, never a moving tag.
+    image: ${CADDY_IMAGE:-caddy:2-alpine@sha256:7f4749f7ba3089d71c990ee123cb2bc8d9bfabcc0b2f6ef1e47aa52b12361099}
     restart: unless-stopped
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN}
@@ -219,6 +245,7 @@ networks:
 
 volumes:
   postgres_data:
+  redis_data:
   object_storage:
   api_cache:
   worker_cache:

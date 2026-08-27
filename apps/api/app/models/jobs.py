@@ -46,6 +46,7 @@ class JobKind(StrEnum):
     SYSTEM_HEALTH_CHECK = "system.health_check"
     BACKUP_RUN = "system.backup_run"
     RESTORE_VERIFY = "system.restore_verify"
+    REGULATORY_CHECK = "regulatory.check"
 
 
 class JobEventLevel(StrEnum):

@@ -54,6 +54,17 @@ Workers are still organization-scoped by design. Multi-tenant deployments should
 
 The `backup_staging` volume is only working space for Batch-21 backup generation. A real production policy must copy verified artifacts to encrypted off-site storage with access controls and retention. Do not treat a Docker volume on the same server as disaster recovery.
 
+## Distributed rate limiting & horizontal scaling
+
+Every horizontally scaled API deployment requires a shared Redis backend (`RATE_LIMIT_BACKEND=redis`, `REDIS_URL=redis://...` or `rediss://...` with TLS):
+- **Atomic Sliding Window:** Uses an atomic Redis Lua script over unique sorted-set members (`<timestamp>:<uuid>`), eliminating race conditions across multiple concurrent API replicas.
+- **Fail-Closed in Production:** In production mode (`APP_ENV=production`), missing Redis configuration or connection failure immediately fails closed (503 Service Unavailable / rejected requests). It does not silently fall back to per-process memory counters, preventing distributed brute-force attacks across horizontal instances.
+- **Memory Fallback Restricted:** In-memory sliding-window counting is strictly restricted to development environments and explicit single-replica testing (`APP_ENV != production` or `RATE_LIMIT_BACKEND=memory`).
+- **Sensitive Endpoints:** `/security/auth/login`, `/security/bootstrap`, `/security/auth/mfa/confirm`, `/security/auth/mfa/enrol`, `/portal/login`, `/portal/auth/login`, `/portal/messages`, etc., are bounded to `RATE_LIMIT_AUTH_REQUESTS` (default 10 req/min).
+- **General API Traffic:** Bounded to `RATE_LIMIT_REQUESTS` (default 300 req/min).
+- **Defense in Depth:** Ingress-level rate limiting at Caddy / WAF reverse proxy provides first-layer defense against network floods before requests hit API containers.
+
 ## Batch 26 controlled legal-data drop
 
 `docker-compose.prod.yml` mounts `${LEGAL_DATA_IMPORT_HOST_PATH:-./legal-imports}` read-only at `/data/legal-imports` in the API and worker containers. Only normalized, operator-approved JSON manifests belong there. Feed `import_path` values are relative to that root; path traversal is rejected. The scheduler does not crawl legal websites—it only enqueues due filesystem-drop feeds and integrity sweeps.
+

@@ -38,7 +38,7 @@ class ValidationScenarioRead(ORMModel):
 
 class ValidationCampaignCreate(BaseModel):
     name: str = Field(min_length=3, max_length=260)
-    candidate_version: str = Field(default="0.29.0-rc.1", min_length=3, max_length=100)
+    candidate_version: str = Field(default="0.30.0-rc.1", min_length=3, max_length=100)
     release_run_id: UUID | None = None
     environment_id: UUID | None = None
     build_ref: str | None = Field(default=None, max_length=180)

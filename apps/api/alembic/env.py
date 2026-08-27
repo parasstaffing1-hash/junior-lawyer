@@ -4,6 +4,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+import sqlalchemy as sa
 from sqlalchemy import create_engine, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
@@ -24,13 +25,22 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def my_compare_type(context, inspected_column, metadata_column, inspected_type, metadata_type):
+    # On SQLite, non-native Enum columns are stored as VARCHAR.
+    # Alembic's default compare_type compares VARCHAR to Enum and reports false drift.
+    if isinstance(metadata_type, sa.Enum) and not metadata_type.native_enum:
+        if isinstance(inspected_type, (sa.VARCHAR, sa.String)):
+            return False
+    return None
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=target.url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        compare_type=True,
+        compare_type=my_compare_type,
         render_as_batch=target.is_sqlite,
     )
     with context.begin_transaction():
@@ -41,7 +51,7 @@ def do_run_migrations(connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
-        compare_type=True,
+        compare_type=my_compare_type,
         render_as_batch=connection.dialect.name == "sqlite",
     )
     with context.begin_transaction():

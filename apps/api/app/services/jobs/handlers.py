@@ -13,6 +13,7 @@ from app.services.analytics import service as analytics_service
 from app.services.documents import service as document_service
 from app.services.evidence import service as evidence_service
 from app.services.intelligence.service import rebuild_matter_intelligence
+from app.services.legal_data import regulatory as regulatory_service
 from app.services.legal_data import service as legal_data_service
 from app.services.operations import service as operations_service
 from app.services.research import importer as research_importer
@@ -51,7 +52,7 @@ async def execute_handler(db: AsyncSession, job: BackgroundJob) -> dict:
 
 
 async def _execute_handler_inner(db: AsyncSession, job: BackgroundJob, actor: ActorContext, p: dict) -> dict:
-    if job.kind in {JobKind.SEARCH_ORG_REBUILD,JobKind.SEARCH_DUPLICATE_SCAN,JobKind.ANALYTICS_SNAPSHOT,JobKind.ANALYTICS_RISK_REBUILD,JobKind.OPERATIONS_DUE_SWEEP,JobKind.CORPUS_RESOLVE_CITATIONS,JobKind.LEGAL_DATA_FEED_SYNC,JobKind.LEGAL_DATA_INTEGRITY_SWEEP,JobKind.SYSTEM_HEALTH_CHECK,JobKind.BACKUP_RUN,JobKind.RESTORE_VERIFY} and actor.role.value not in {"owner","admin","partner"}:
+    if job.kind in {JobKind.SEARCH_ORG_REBUILD,JobKind.SEARCH_DUPLICATE_SCAN,JobKind.ANALYTICS_SNAPSHOT,JobKind.ANALYTICS_RISK_REBUILD,JobKind.OPERATIONS_DUE_SWEEP,JobKind.CORPUS_RESOLVE_CITATIONS,JobKind.LEGAL_DATA_FEED_SYNC,JobKind.LEGAL_DATA_INTEGRITY_SWEEP,JobKind.SYSTEM_HEALTH_CHECK,JobKind.BACKUP_RUN,JobKind.RESTORE_VERIFY,JobKind.REGULATORY_CHECK} and actor.role.value not in {"owner","admin","partner"}:
         raise RuntimeError("Initiating membership no longer has permission for this maintenance job")
     if job.kind == JobKind.DOCUMENT_REPROCESS:
         row = await document_service.process_document(db, UUID(str(p["document_id"])), allow_ocr=bool(p.get("allow_ocr", True)), rebuild_intelligence=False, reindex_search=False)
@@ -81,6 +82,8 @@ async def _execute_handler_inner(db: AsyncSession, job: BackgroundJob, actor: Ac
         return await legal_data_service.sync_feed(db, actor, UUID(str(p["feed_id"])))
     if job.kind == JobKind.LEGAL_DATA_INTEGRITY_SWEEP:
         return await legal_data_service.integrity_sweep(db, actor)
+    if job.kind == JobKind.REGULATORY_CHECK:
+        return await regulatory_service.check_watches(db, actor)
     if job.kind == JobKind.SYSTEM_HEALTH_CHECK:
         detail = await system_health_service.run_health_checks(db, actor, trigger=HealthTrigger.WORKER)
         status = detail["run"].status

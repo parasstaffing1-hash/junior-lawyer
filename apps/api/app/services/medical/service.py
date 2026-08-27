@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -24,10 +24,8 @@ from app.models.medical import (
     GapSeverity,
     MedicalChronology,
     MedicalGap,
-    MedicalInjury,
     MedicalRecord,
     MedicalRecordKind,
-    TreatmentLink,
 )
 from app.models.security import MatterAccessLevel
 from app.services.security.context import ActorContext

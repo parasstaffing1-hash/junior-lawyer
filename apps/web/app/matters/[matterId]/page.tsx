@@ -1,9 +1,13 @@
 import Link from "next/link";
 
+import { CopilotPanel } from "@/components/copilot-panel";
+import { DiligencePanel } from "@/components/diligence-panel";
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import { RebuildIntelligenceButton } from "@/components/rebuild-intelligence-button";
-import { ReviewActions } from "@/components/review-actions";
+import { RegulatoryPanel } from "@/components/regulatory-panel";
 import { RemedyWorkspace } from "@/components/remedy-workspace";
+import { ReviewActions } from "@/components/review-actions";
+import { TranscriptPanel } from "@/components/transcript-panel";
 import {
   getContradictions,
   getDocuments,
@@ -27,7 +31,7 @@ import {
   type TimelineEvent,
 } from "@/lib/server-api";
 
-const views = ["overview", "documents", "facts", "timeline", "evidence", "review", "drafts", "remedies"] as const;
+const views = ["overview", "documents", "facts", "timeline", "evidence", "review", "drafts", "remedies", "copilot", "transcripts", "alerts", "dataroom"] as const;
 type WorkspaceView = (typeof views)[number];
 
 const tabLabels: Record<WorkspaceView, string> = {
@@ -39,6 +43,10 @@ const tabLabels: Record<WorkspaceView, string> = {
   review: "Review",
   drafts: "Drafts",
   remedies: "Remedies",
+  copilot: "Copilot",
+  transcripts: "Transcripts",
+  alerts: "Law alerts",
+  dataroom: "Data room",
 };
 
 function languageLabel(language: LegalDocument["detected_language"]) {
@@ -220,7 +228,6 @@ function EvidenceView({ evidence, contradictions }: { evidence: EvidenceMatrix |
   if (!evidence || !(evidence.facts ?? []).length) {
     return <EmptyIntelligence title="No evidence matrix yet" copy="The matrix is generated from structured facts and their exact source pages." />;
   }
-  const contradictionById = new Map(contradictions.map((item) => [item.id, item]));
   return (
     <div className="evidence-layout">
       <section className="card intelligence-card">
@@ -339,7 +346,7 @@ function DraftsView({ drafts, matterId }: { drafts: LegalDraftListItem[]; matter
     <section className="card intelligence-card">
       <div className="card-header">
         <div><div className="card-title">Legal work product</div><div className="quiet-text">Source-backed drafts linked to this matter</div></div>
-        <Link className="button primary small" href={`/drafting`}>New draft</Link>
+        <Link className="button primary small" href={`/drafting?matter_id=${matterId}`}>New draft</Link>
       </div>
       {drafts.length ? <div className="matter-draft-list">
         {drafts.map((draft) => (
@@ -520,6 +527,10 @@ export default async function MatterWorkspace({
       {view === "review" ? <ReviewView review={review} contradictions={contradictions} statements={statements} /> : null}
       {view === "drafts" ? <DraftsView drafts={drafts} matterId={matterId} /> : null}
       {view === "remedies" ? <RemedyWorkspace matterId={matterId} /> : null}
+      {view === "copilot" ? <CopilotPanel matterId={matterId} /> : null}
+      {view === "transcripts" ? <TranscriptPanel matterId={matterId} /> : null}
+      {view === "alerts" ? <RegulatoryPanel matterId={matterId} /> : null}
+      {view === "dataroom" ? <DiligencePanel matterId={matterId} /> : null}
     </main>
   );
 }

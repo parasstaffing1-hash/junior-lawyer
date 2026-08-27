@@ -11,7 +11,6 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.models.ai import (
-    AICitationStatus,
     AIReviewStatus,
     AIRouteTier,
     AIRun,
@@ -31,7 +30,7 @@ from app.schemas.ai import AIReasoningRequest, AIReviewRequest
 from app.services.ai.prompting import estimate_tokens, system_prompt, user_prompt
 from app.services.ai.providers import ProviderRegistry, ProviderResponse
 from app.services.ai.retrieval import RetrievedSource, retrieve_sources
-from app.services.ai.router import RouteDecision, route_task
+from app.services.ai.router import route_task
 from app.services.ai.tools import REGISTRY, ToolSpec
 from app.services.ai.verification import verify_response
 

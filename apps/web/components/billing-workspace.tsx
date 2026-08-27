@@ -25,7 +25,7 @@ export function BillingWorkspace() {
   const [clients, setClients] = useState<CRMClient[]>([]);
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [expenses, setExpenses] = useState<BillingExpense[]>([]);
-  const [payments, setPayments] = useState<BillingPayment[]>([]);
+  const [_payments, setPayments] = useState<BillingPayment[]>([]);
   const [selected, setSelected] = useState<BillingInvoice | null>(null);
   const [composer, setComposer] = useState<"invoice" | "expense" | "payment" | null>(null);
   const [busy, setBusy] = useState(false);

@@ -5,7 +5,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,6 @@ from app.models.case_lookup import (
     CaseLookupPreference,
     CaseLookupRun,
     CaseLookupStatus,
-    CaseSide,
     CaseSnapshotChange,
     CaseSourceKind,
     CaseSourceSnapshot,

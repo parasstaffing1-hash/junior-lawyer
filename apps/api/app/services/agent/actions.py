@@ -23,9 +23,11 @@ from app.models.agent import AgentRun, AgentRunStatus
 from app.models.crm import MatterClientLink
 from app.models.matter import Matter, MatterApplication, MatterApplicationStatus
 from app.schemas.billing import InvoiceCreate
+from app.schemas.crm import TimeEntryCreate
 from app.schemas.operations import WorkflowTaskCreate
 from app.schemas.procedure import HearingCreate, MatterDeadlineCreate
 from app.services.billing.service import create_invoice as billing_create_invoice
+from app.services.crm.service import add_time_entry as crm_add_time_entry
 from app.services.operations.service import create_task as ops_create_task
 from app.services.procedure.service import create_hearing as procedure_create_hearing
 from app.services.procedure.service import create_manual_deadline
@@ -67,6 +69,7 @@ async def propose_action(
         AgentActionType.CREATE_FOLLOW_UP: "operations",
         AgentActionType.CREATE_HEARING: "procedure",
         AgentActionType.CREATE_APPLICATION: "matters",
+        AgentActionType.LOG_TIME: "crm",
     }[action_type]
     row = AgentAction(
         run_id=run.id,
@@ -253,6 +256,21 @@ async def _h_create_hearing(db: AsyncSession, actor: ActorContext, action: Agent
     return {"hearing_id": str(row.id)}
 
 
+async def _h_log_time(db: AsyncSession, actor: ActorContext, action: AgentAction) -> dict:
+    """Logs time against the matter. The minutes and narrative came from the
+    proposal payload; the work_date defaults to today when the proposal did
+    not name one."""
+    p = action.payload_json
+    payload = TimeEntryCreate(
+        matter_id=action.matter_id,
+        work_date=date.fromisoformat(p["work_date"]) if p.get("work_date") else date.today(),
+        minutes=int(p["minutes"]),
+        narrative=p.get("narrative") or "Time logged via agent proposal",
+    )
+    row = await crm_add_time_entry(db, actor, payload)
+    return {"time_entry_id": str(row.id), "work_date": row.work_date.isoformat(), "minutes": row.minutes}
+
+
 async def _h_create_application(db: AsyncSession, actor: ActorContext, action: AgentAction) -> dict:
     p = action.payload_json
     row = MatterApplication(
@@ -280,4 +298,5 @@ _HANDLERS: dict[AgentActionType, object] = {
     AgentActionType.CREATE_FOLLOW_UP: _h_create_follow_up,
     AgentActionType.CREATE_HEARING: _h_create_hearing,
     AgentActionType.CREATE_APPLICATION: _h_create_application,
+    AgentActionType.LOG_TIME: _h_log_time,
 }

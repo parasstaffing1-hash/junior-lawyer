@@ -321,7 +321,6 @@ def _speaker_role(sentence: str) -> str | None:
 
 def _money_matches(sentence: str) -> list[tuple[str, Decimal, int, int]]:
     results: list[tuple[str, Decimal, int, int]] = []
-    folded = sentence.casefold()
     for match in MONEY_RE.finditer(sentence):
         prefix = (match.group("prefix") or "").casefold().rstrip(".")
         unit = (match.group("unit") or "").casefold()

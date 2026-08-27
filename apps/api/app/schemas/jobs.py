@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.jobs import JobKind, JobPriority, JobStatus
+from app.models.jobs import JobKind, JobPriority
 
 
 class JobCreate(BaseModel):

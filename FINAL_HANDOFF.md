@@ -1,7 +1,7 @@
 # AI Junior Lawyer — Final Source Handoff
 
-Version: `0.29.0-rc.1`  
-Database revision: `20260808_0028`  
+Version: `0.30.0-rc.1`  
+Database revision: `20260818_0050`  
 Architecture: India-first · Hindi/English/Hinglish · deterministic-first · local-first
 
 ## What this ZIP contains

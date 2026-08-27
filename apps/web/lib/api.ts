@@ -168,7 +168,7 @@ class NotImplementedError extends Error {
   }
 }
 
-function pending(name: string): Promise<never> {
+export function pending(name: string): Promise<never> {
   return Promise.reject(new NotImplementedError(name));
 }
 
@@ -554,3 +554,259 @@ export const uploadDocument = (matterId: string, file: File): Promise<LegalDocum
 export const uploadDocumentVersion = (documentId: string, file: File, changeNote?: string): Promise<DocumentVersionRecord> => { const form = new FormData(); form.append("file", file); if (changeNote) form.append("change_note", changeNote); return apiFetch(`/collaboration/documents/${documentId}/versions`, { method: "POST", body: form }); };
 export const upsertMatterSecurityGrant = (matterId: string, payload: Record<string, unknown>): Promise<G.MatterGrantRead> => apiFetch(`/security/matters/${matterId}/grants`, jsonBody(payload));
 export const verifySecurityAudit = (): Promise<G.AuditVerifyRead> => apiFetch("/security/audit/verify");
+
+/* ------------------------------------------------------------------------ */
+/* Practice copilot · transcript intelligence · regulatory change alerts.    */
+/* ------------------------------------------------------------------------ */
+
+export interface CopilotActionProposal {
+  id: string;
+  action_type: string;
+  title: string;
+  rationale?: string | null;
+  target_service: string;
+  status: string;
+}
+
+export interface CopilotChatResult {
+  run_id: string;
+  answer: string;
+  mode: string;
+  ai_run_id?: string | null;
+  proposed_actions: CopilotActionProposal[];
+}
+
+export const copilotChat = (matterId: string, message: string, allowRemote = false): Promise<CopilotChatResult> =>
+  apiFetch("/copilot/chat", jsonBody({ matter_id: matterId, message, allow_remote: allowRemote }));
+
+export const decideCopilotAction = (runId: string, actionId: string, approved: boolean, notes?: string): Promise<Record<string, unknown>> =>
+  apiFetch(`/agent/runs/${runId}/actions/${actionId}/approve`, patchBody({ approved, notes: notes ?? null }));
+
+export interface TranscriptSegment {
+  id?: string;
+  ordinal: number;
+  start_ms?: number | null;
+  end_ms?: number | null;
+  speaker?: string | null;
+  text: string;
+}
+
+export interface TranscriptRead {
+  id: string;
+  matter_id: string;
+  organization_id: string;
+  title: string;
+  language: string;
+  duration_seconds?: number | null;
+  source_document_id?: string | null;
+  status: string;
+  speaker_count: number;
+  summary_json: Record<string, unknown>;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TranscriptDetail extends TranscriptRead {
+  transcript_text: string;
+  segments: TranscriptSegment[];
+}
+
+export interface TranscriptDesignationRead {
+  id: string;
+  transcript_id: string;
+  matter_id: string;
+  label: string;
+  reason?: string | null;
+  status: string;
+  segment_ids_json: string[];
+  created_by_user_id?: string | null;
+  created_at: string;
+}
+
+export const listTranscripts = (matterId: string): Promise<TranscriptRead[]> =>
+  apiFetch(`/evidence/transcripts${query({ matter_id: matterId })}`);
+export const createTranscript = (payload: Record<string, unknown>): Promise<TranscriptDetail> =>
+  apiFetch("/evidence/transcripts", jsonBody(payload));
+export const getTranscript = (transcriptId: string): Promise<TranscriptDetail> =>
+  apiFetch(`/evidence/transcripts/${transcriptId}`);
+export const summarizeTranscript = (transcriptId: string, allowRemote = false): Promise<TranscriptDetail> =>
+  apiFetch(`/evidence/transcripts/${transcriptId}/summarize`, jsonBody({ allow_remote: allowRemote }));
+export const listTranscriptDesignations = (transcriptId: string): Promise<TranscriptDesignationRead[]> =>
+  apiFetch(`/evidence/transcripts/${transcriptId}/designations`);
+export const createTranscriptDesignation = (transcriptId: string, payload: Record<string, unknown>): Promise<TranscriptDesignationRead> =>
+  apiFetch(`/evidence/transcripts/${transcriptId}/designations`, jsonBody(payload));
+export const parseTranscript = (text: string, format: "srt" | "vtt"): Promise<{ segment_count: number; segments: TranscriptSegment[] }> =>
+  apiFetch("/evidence/transcripts/parse", jsonBody({ text, format }));
+
+export interface RegulatoryWatchRead {
+  id: string;
+  organization_id: string;
+  matter_id?: string | null;
+  source_kind: string;
+  source_id?: string | null;
+  label: string;
+  status: string;
+  last_checked_at?: string | null;
+  config_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface RegulatoryChangeRead {
+  id: string;
+  watch_id: string;
+  matter_id?: string | null;
+  change_kind: string;
+  severity: string;
+  status: string;
+  summary: string;
+  detail_text?: string | null;
+  source_kind?: string | null;
+  source_id?: string | null;
+  source_label?: string | null;
+  dedupe_key: string;
+  detected_at: string;
+  created_at: string;
+}
+
+export const listRegulatoryWatches = (matterId?: string): Promise<RegulatoryWatchRead[]> =>
+  apiFetch(`/regulatory/watches${query({ matter_id: matterId })}`);
+export const createRegulatoryWatch = (payload: Record<string, unknown>): Promise<RegulatoryWatchRead> =>
+  apiFetch("/regulatory/watches", jsonBody(payload));
+export const runRegulatoryCheck = (matterId?: string): Promise<{ checked: number; new_changes: number }> =>
+  apiFetch(`/regulatory/check${query({ matter_id: matterId })}`, { method: "POST" });
+export const listRegulatoryChanges = (matterId?: string, watchId?: string): Promise<RegulatoryChangeRead[]> =>
+  apiFetch(`/regulatory/changes${query({ matter_id: matterId, watch_id: watchId })}`);
+export const recordRegulatoryChange = (watchId: string, payload: Record<string, unknown>): Promise<RegulatoryChangeRead> =>
+  apiFetch(`/regulatory/watches/${watchId}/record`, jsonBody(payload));
+export const updateRegulatoryChange = (changeId: string, status: string): Promise<RegulatoryChangeRead> =>
+  apiFetch(`/regulatory/changes/${changeId}`, patchBody({ status }));
+
+/* Due-diligence data room. */
+export interface DataRoomRead {
+  id: string;
+  organization_id: string;
+  matter_id: string;
+  name: string;
+  status: string;
+  summary_json: Record<string, unknown>;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DataRoomDocumentRead {
+  id: string;
+  room_id: string;
+  matter_id: string;
+  filename: string;
+  sha256: string;
+  content_text?: string | null;
+  language?: string | null;
+  red_flags_json: Array<{ kind: string; label: string; detail: string; confidence: number; snippet?: string }>;
+  findings_count: number;
+  created_at: string;
+}
+
+export interface DataRoomQaRead {
+  mode: string;
+  answer: string;
+  ai_run_id?: string | null;
+  verification_status?: string | null;
+  sources: Array<{ document_id: string; filename: string; score: number; snippet: string }>;
+  note?: string | null;
+}
+
+export const listDataRooms = (matterId: string): Promise<DataRoomRead[]> =>
+  apiFetch(`/diligence/rooms${query({ matter_id: matterId })}`);
+export const createDataRoom = (matterId: string, name: string): Promise<DataRoomRead> =>
+  apiFetch("/diligence/rooms", jsonBody({ matter_id: matterId, name }));
+export const ingestDataRoomDocument = (roomId: string, filename: string, content: string): Promise<DataRoomDocumentRead> =>
+  apiFetch(`/diligence/rooms/${roomId}/documents`, jsonBody({ filename, content }));
+export const listDataRoomDocuments = (roomId: string): Promise<DataRoomDocumentRead[]> =>
+  apiFetch(`/diligence/rooms/${roomId}/documents`);
+export const refreshDataRoomFlags = (roomId: string): Promise<{ room_id: string; document_count: number; flag_count: number }> =>
+  apiFetch(`/diligence/rooms/${roomId}/red-flags`, { method: "POST" });
+export const getDataRoomFlags = (roomId: string): Promise<{ room_id: string; summary: Record<string, unknown>; documents: Array<{ document_id: string; filename: string; findings_count: number; flags: Array<Record<string, unknown>> }> }> =>
+  apiFetch(`/diligence/rooms/${roomId}/red-flags`);
+export const askDataRoom = (roomId: string, question: string, allowRemote = false): Promise<DataRoomQaRead> =>
+  apiFetch(`/diligence/rooms/${roomId}/qa`, jsonBody({ question, allow_remote: allowRemote }));
+
+// --- Citator: how later courts have treated a judgment ----------------------
+// Treatments are claims about precedent, so the UI must be able to show what
+// is machine-derived and what a lawyer has confirmed. Both counts come back on
+// every health read for exactly that reason.
+
+export interface AuthorityHealthRead {
+  judgment_id: string;
+  case_title: string;
+  neutral_citation: string | null;
+  health: "good" | "caution" | "negative" | "overruled" | "unknown";
+  summary: string | null;
+  treatment_count: number;
+  positive_count: number;
+  negative_count: number;
+  overruled_count: number;
+  verified_count: number;
+  unverified_count: number;
+}
+
+export interface TreatmentRead {
+  treatment_id: string;
+  treatment: string;
+  source: string;
+  citing_judgment_id: string;
+  citing_case_title: string | null;
+  citing_court: string | null;
+  citing_court_level: string | null;
+  citing_decision_date: string | null;
+  paragraph_number: string | null;
+  evidence_quote: string;
+  rule_code: string | null;
+  confidence: number;
+  verified: boolean;
+  verified_by: string | null;
+  rejected: boolean;
+  review_note: string | null;
+}
+
+export interface PendingTreatmentRead {
+  treatment_id: string;
+  treatment: string;
+  cited_judgment_id: string;
+  citing_judgment_id: string;
+  paragraph_number: string | null;
+  evidence_quote: string;
+  rule_code: string | null;
+  confidence: number;
+}
+
+export interface CitatorSummaryRead {
+  treatments: number;
+  verified: number;
+  rejected: number;
+  awaiting_review: number;
+  authorities_by_health: Record<string, number>;
+}
+
+export const getAuthorityHealth = (judgmentId: string): Promise<AuthorityHealthRead> =>
+  apiFetch(`/citator/judgments/${judgmentId}/health`);
+export const getJudgmentTreatments = (
+  judgmentId: string,
+  includeRejected = false,
+): Promise<TreatmentRead[]> =>
+  apiFetch(`/citator/judgments/${judgmentId}/treatments?include_rejected=${includeRejected}`);
+export const extractTreatments = (judgmentId: string): Promise<Record<string, unknown>> =>
+  apiFetch(`/citator/judgments/${judgmentId}/extract`, { method: "POST" });
+export const getCitatorReviewQueue = (limit = 100): Promise<PendingTreatmentRead[]> =>
+  apiFetch(`/citator/review?limit=${limit}`);
+export const reviewTreatment = (
+  treatmentId: string,
+  accepted: boolean,
+  correctedTreatment?: string,
+  note?: string,
+): Promise<{ treatment_id: string; treatment: string; verified: boolean; rejected: boolean }> =>
+  apiFetch(
+    `/citator/treatments/${treatmentId}/review`,
+    { ...jsonBody({ accepted, corrected_treatment: correctedTreatment ?? null, note: note ?? null }), method: "PATCH" },
+  );
+export const getCitatorSummary = (): Promise<CitatorSummaryRead> => apiFetch("/citator/summary");

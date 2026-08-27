@@ -19,6 +19,13 @@ from app.main import app
 # Every (method, path) the routers declare. Health routes are mounted without
 # the /api/v1 prefix, matching how app.main includes them.
 EXPECTED_ROUTES: tuple[tuple[str, str], ...] = (
+    ("GET", "/api/v1/citator/judgments/{judgment_id}/health"),
+    ("GET", "/api/v1/citator/judgments/{judgment_id}/treatments"),
+    ("POST", "/api/v1/citator/judgments/{judgment_id}/extract"),
+    ("GET", "/api/v1/citator/review"),
+    ("PATCH", "/api/v1/citator/treatments/{treatment_id}/review"),
+    ("POST", "/api/v1/citator/treatments"),
+    ("GET", "/api/v1/citator/summary"),
     ("GET", "/api/v1/agent/matters/{matter_id}/memory"),
     ("PATCH", "/api/v1/agent/matters/{matter_id}/memory"),
     ("POST", "/api/v1/agent/matters/{matter_id}/memory/refresh"),
@@ -153,6 +160,15 @@ EXPECTED_ROUTES: tuple[tuple[str, str], ...] = (
     ("PATCH", "/api/v1/contracts/{contract_id}/clauses/{clause_id}"),
     ("GET", "/api/v1/contracts/{contract_id}/download"),
     ("POST", "/api/v1/contracts/{contract_id}/draft"),
+    ("POST", "/api/v1/copilot/chat"),
+    ("GET", "/api/v1/diligence/rooms"),
+    ("POST", "/api/v1/diligence/rooms"),
+    ("GET", "/api/v1/diligence/rooms/{room_id}"),
+    ("GET", "/api/v1/diligence/rooms/{room_id}/documents"),
+    ("POST", "/api/v1/diligence/rooms/{room_id}/documents"),
+    ("GET", "/api/v1/diligence/rooms/{room_id}/red-flags"),
+    ("POST", "/api/v1/diligence/rooms/{room_id}/red-flags"),
+    ("POST", "/api/v1/diligence/rooms/{room_id}/qa"),
     ("POST", "/api/v1/contracts/{contract_id}/review"),
     ("PATCH", "/api/v1/contracts/{contract_id}/risks/{risk_id}"),
     ("GET", "/api/v1/contracts/{contract_id}/versions"),
@@ -248,6 +264,14 @@ EXPECTED_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/v1/evidence/matters/{matter_id}/standing"),
     ("GET", "/api/v1/evidence/matters/{matter_id}/witness-links"),
     ("GET", "/api/v1/evidence/matters/{matter_id}/witnesses"),
+    ("POST", "/api/v1/evidence/transcripts"),
+    ("GET", "/api/v1/evidence/transcripts"),
+    ("POST", "/api/v1/evidence/transcripts/parse"),
+    ("GET", "/api/v1/evidence/transcripts/{transcript_id}"),
+    ("POST", "/api/v1/evidence/transcripts/{transcript_id}/designations"),
+    ("GET", "/api/v1/evidence/transcripts/{transcript_id}/designations"),
+    ("POST", "/api/v1/evidence/transcripts/{transcript_id}/summarize"),
+    ("POST", "/api/v1/evidence/transcripts/{transcript_id}/witness-outline"),
     ("POST", "/api/v1/evidence/matters/{matter_id}/witnesses"),
     ("POST", "/api/v1/evidence/witnesses/{witness_id}/evidence"),
     ("GET", "/api/v1/evidence/witnesses/{witness_id}/examination"),
@@ -465,6 +489,13 @@ EXPECTED_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/remedies/candidates/{candidate_id}/draft"),
     ("POST", "/api/v1/remedies/candidates/{candidate_id}/memo"),
     ("GET", "/api/v1/remedies/matters/{matter_id}"),
+    ("POST", "/api/v1/regulatory/check"),
+    ("GET", "/api/v1/regulatory/changes"),
+    ("PATCH", "/api/v1/regulatory/changes/{change_id}"),
+    ("GET", "/api/v1/regulatory/watches"),
+    ("POST", "/api/v1/regulatory/watches"),
+    ("PATCH", "/api/v1/regulatory/watches/{watch_id}"),
+    ("POST", "/api/v1/regulatory/watches/{watch_id}/record"),
     ("GET", "/api/v1/remedies/rule-packs"),
     ("POST", "/api/v1/remedies/rule-packs"),
     ("POST", "/api/v1/research/citations/resolve"),
@@ -569,9 +600,15 @@ EXPECTED_ROUTES: tuple[tuple[str, str], ...] = (
 
 def _registered() -> set[tuple[str, str]]:
     registered: set[tuple[str, str]] = set()
+    for path, methods in app.openapi()["paths"].items():
+        for method in methods:
+            if method.upper() in ("GET", "POST", "PATCH", "PUT", "DELETE"):
+                registered.add((method.upper(), path))
     for route in app.routes:
-        for method in getattr(route, "methods", None) or ():
-            registered.add((method.upper(), route.path))
+        path = getattr(route, "path", None)
+        if path:
+            for method in getattr(route, "methods", None) or ():
+                registered.add((method.upper(), path))
     return registered
 
 

@@ -24,7 +24,6 @@ lawyer cannot audit the former.
 """
 from __future__ import annotations
 
-from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -32,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.drafting import LegalDraft, LegalDraftStatus, LegalDraftType
-from app.models.evidence import EvidenceBundle, EvidenceItem, EvidenceLinkType, EvidenceIssueLink, LitigationIssue
+from app.models.evidence import EvidenceItem, EvidenceLinkType, EvidenceIssueLink, LitigationIssue
 from app.models.filing import (
     FilingArtifact,
     FilingArtifactKind,

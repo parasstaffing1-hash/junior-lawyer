@@ -7,10 +7,8 @@ import shutil
 import socket
 import sqlite3
 import subprocess
-import tempfile
 import time
 import zipfile
-from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -49,7 +47,6 @@ from app.services.security.audit import append_audit_event
 from app.services.security.context import ActorContext
 from app.services.system_health.engine import (
     age_seconds,
-    aware,
     canonical_hash,
     incident_fingerprint,
     incident_severity,

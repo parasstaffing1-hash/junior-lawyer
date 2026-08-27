@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.evidence import IssueAuthorityLink, LitigationIssue
-from app.models.intelligence import MatterFact, TimelineEvent
+from app.models.intelligence import MatterFact
 from app.models.judges import JudgeCitationAggregate, JudgeProfile, JudgeProfileStatus
 from app.models.matter import Matter, MatterStatus
 from app.models.procedure import Hearing, HearingStatus
@@ -164,13 +164,15 @@ async def build_profile(
         profile.verified = True
 
     # Citation aggregates: authorities tied to issues on those matters.
-    issue_ids = [
-        i.id
-        for matter in matters
-        for i in (
+    # The issue -> matter map is kept because the aggregate records the
+    # *matters* an authority was cited in, and a link row only knows its issue.
+    issue_to_matter: dict[UUID, UUID] = {}
+    for matter in matters:
+        for issue in (
             await db.scalars(select(LitigationIssue).where(LitigationIssue.matter_id == matter.id).limit(20))
-        ).all()
-    ]
+        ).all():
+            issue_to_matter[issue.id] = matter.id
+    issue_ids = list(issue_to_matter)
     links = (
         list(
             (
@@ -188,6 +190,25 @@ async def build_profile(
     for link in links:
         key = link.citation or link.authority_type.value
         citation_counts[key] += 1
+
+    def _cited_in(key: str) -> list[dict]:
+        """The distinct matters this authority was cited in.
+
+        Deduped: one authority cited on three issues of the same matter is one
+        matter, not three. This previously recorded the *issue* id under the
+        `matter_id` key, so the "matters this authority was cited in" view
+        pointed at rows that are not matters at all.
+        """
+        matter_keys: list[str] = []
+        for link in links:
+            if (link.citation or link.authority_type.value) != key:
+                continue
+            matter_id = issue_to_matter.get(link.issue_id)
+            if matter_id is None:
+                continue
+            if str(matter_id) not in matter_keys:
+                matter_keys.append(str(matter_id))
+        return [{"matter_id": mid} for mid in matter_keys[:20]]
     for key, count in citation_counts.most_common(25):
         existing = await db.scalar(
             select(JudgeCitationAggregate).where(
@@ -195,13 +216,11 @@ async def build_profile(
                 JudgeCitationAggregate.citation_key == key,
             )
         )
-        label = next((l.citation for l in links if (l.citation or l.authority_type.value) == key), key)
+        label = next((link.citation for link in links if (link.citation or link.authority_type.value) == key), key)
         if existing:
             existing.times_cited = count
             existing.citation_label = label
-            existing.matters_json = [
-                {"matter_id": str(l.issue_id)} for l in links if (l.citation or l.authority_type.value) == key
-            ][:20]
+            existing.matters_json = _cited_in(key)
         else:
             db.add(
                 JudgeCitationAggregate(
@@ -210,16 +229,35 @@ async def build_profile(
                     citation_label=label,
                     authority_type="other",
                     times_cited=count,
-                    matters_json=[
-                        {"matter_id": str(l.issue_id)}
-                        for l in links
-                        if (l.citation or l.authority_type.value) == key
-                    ][:20],
+                    matters_json=_cited_in(key),
                 )
             )
     await db.commit()
     await db.refresh(profile)
     return profile
+
+
+def _profile_matter_ids(profile: JudgeProfile) -> set[UUID]:
+    """Matter ids this profile was built from. A profile whose sources are all
+    in matters the caller cannot see must not be returned at all — the counts
+    are aggregates over those matters."""
+    ids: set[UUID] = set()
+    for source in profile.sources_json or []:
+        raw = source.get("matter_id") if isinstance(source, dict) else None
+        if not raw:
+            continue
+        try:
+            ids.add(UUID(str(raw)))
+        except ValueError:
+            continue
+    return ids
+
+
+def _profile_visible(profile: JudgeProfile, visible: set[UUID]) -> bool:
+    matter_ids = _profile_matter_ids(profile)
+    # A profile with no matter sources (manually created, or nothing matched)
+    # has nothing to leak and stays listable.
+    return not matter_ids or bool(matter_ids & visible)
 
 
 async def list_profiles(db: AsyncSession, actor: ActorContext, *, limit: int = 100) -> list[JudgeProfile]:
@@ -230,16 +268,19 @@ async def list_profiles(db: AsyncSession, actor: ActorContext, *, limit: int = 1
                 select(JudgeProfile)
                 .where(JudgeProfile.organization_id == actor.organization_id)
                 .order_by(JudgeProfile.matters_appeared.desc(), JudgeProfile.updated_at.desc())
-                .limit(limit)
+                .limit(limit * 5)
             )
         ).all()
     )
-    return rows
+    return [row for row in rows if _profile_visible(row, visible)][:limit]
 
 
 async def get_profile(db: AsyncSession, actor: ActorContext, profile_id: UUID) -> JudgeProfile:
     row = await db.get(JudgeProfile, profile_id)
     if not row or row.organization_id != actor.organization_id:
+        raise HTTPException(404, "Judge profile not found")
+    visible = await visible_matter_ids(db, actor)
+    if not _profile_visible(row, visible):
         raise HTTPException(404, "Judge profile not found")
     return row
 

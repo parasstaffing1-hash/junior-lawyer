@@ -139,7 +139,7 @@ def transcribe(
             if exc.code in {408, 429, 500, 502, 503, 504}:
                 attempts.append(f"credential {index}: HTTP {exc.code}")
                 continue
-            raise SpeechUnavailable(f"Transcription failed: HTTP {exc.code}") from exc
+            raise SpeechUnavailable(f"Transcription failed: HTTP {exc.code}: {detail}") from exc
         except OSError as exc:
             # Same reasoning as the text provider: a dropped connection says
             # nothing about the request.

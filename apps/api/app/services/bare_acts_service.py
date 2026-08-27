@@ -9,7 +9,7 @@ from app.models.legal_corpus import Statute, StatuteSection
 class BareActsService:
     async def get_all_acts(self, db: AsyncSession) -> List[Dict[str, Any]]:
         """Return a list of all available acts without full section text for browsing."""
-        stmt = select(Statute).where(Statute.is_active == True)
+        stmt = select(Statute).where(Statute.is_active)
         result = await db.execute(stmt)
         acts = result.scalars().all()
         

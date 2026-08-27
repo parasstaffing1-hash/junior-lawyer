@@ -12,7 +12,6 @@ from typing import Any
 from app.tools.client_matter_intake.models import (
     ClientMatterIntakeRequest,
     ClientMatterIntakeResponse,
-    ConsentDefinition,
     ConflictPartyInput,
     EvaluatedConsent,
     EvaluatedIntakeField,

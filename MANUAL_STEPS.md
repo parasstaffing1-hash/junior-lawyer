@@ -9,17 +9,23 @@ Ordered by what blocks the most.
 
 ## 1. Commit six files that mix my work with yours — do this first
 
-You asked me to commit only my own files, so I committed the ten files that are
-purely mine (two commits: `36d7f98`, `9c20262`). Six more files carry **my edits
-sitting on top of your uncommitted work**, and I did not commit those because
-doing so would have swept your 113 in-progress files into my commit.
+You asked me to commit only my own files, so I committed the files that are
+purely mine (three commits: `36d7f98`, `9c20262`, `d04fa71`). Six more carry
+**my edits sitting on top of your uncommitted work**, and I did not commit those
+because doing so would have swept your in-progress files into my commit.
 
-**Until you commit these, the citator does not load — its router is not
-registered.**
+**`main.py` is now the most important of the six.** It carries the fix for an
+unauthenticated data disclosure — `GET /api/v1/drafting` was returning another
+firm's privileged draft title and matter title to a caller with no session.
+Until you commit it, a fresh clone of this repo does not have that fix.
+
+**The citator works right now.** All seven routes are live in your working tree
+— I verified it. These files are on disk with my changes in them; committing is
+about git history, not about whether the feature runs. Nothing is blocked.
 
 | File | What I changed |
 |---|---|
-| `apps/api/app/main.py` | Registered `citator_router` (one import, one `include_router`) |
+| `apps/api/app/main.py` | **Security fix**: `dependencies=[Depends(require_actor)]` on 41 v1 routers, so authentication is default-deny rather than per-handler. `security_router` and `portal_router` are deliberately excluded — bootstrap/login must be reachable, and the portal uses its own `portal_auth` credential. Also registers `citator_router`. |
 | `apps/api/app/models/__init__.py` | Exported the citator models so `Base.metadata` sees the tables |
 | `apps/api/app/services/drafting/verify.py` | Added `_check_authority_health` — flags drafts citing overruled/negative authorities |
 | `apps/api/tests/test_route_registration.py` | Added the 7 citator routes to `EXPECTED_ROUTES` |
@@ -30,6 +36,11 @@ Also unrelated to the citator: I changed **17 assertions across 13 files** in
 `app/tests/` from `== 288` to `== 290`. The two new citator tables move the
 total. That guard is working as designed — it is meant to fail when the schema
 changes.
+
+**Why the security fix is not its own commit.** It is one hunk in `main.py`, a
+file you already had uncommitted work in. Splitting it out would mean staging
+part of a file you are still editing. The three tests that prove the fix *are*
+committed (`d04fa71`), so if the fix is ever lost the suite says so loudly.
 
 Review with `git diff <file>` and commit when you are happy.
 
@@ -138,7 +149,7 @@ either duplicated on `prod-hardening` or ported across. Safe to delete.
 
 ## What I verified, so you know what you are trusting
 
-- API suite: **962 passed, 3 skipped** — full run, green.
+- API suite: **970 passed, 3 skipped** — full run, green.
 - Web app: `tsc --noEmit` clean, `next build` compiled, `/citator` route present.
 - Migration `0050`: upgrade → downgrade → upgrade round-trip on SQLite, and
   `alembic check` reports no drift.
@@ -148,5 +159,29 @@ either duplicated on `prod-hardening` or ported across. Safe to delete.
   its fix reverted, so they are guards rather than assertions that happen to
   hold.
 
-What I did **not** verify: I never opened `/citator` in a browser against a
-live API. The build compiles and types check, but no one has clicked it.
+- **Run live in a browser.** Both servers up (API on 8010, web on 3000), signed
+  in through the real login form, and walked the citator end to end: seeded a
+  judgment that overrules another, ran extraction, saw the review queue render
+  the evidence quote with its paragraph number and rule code, clicked
+  **Confirm**, watched the `PATCH` return 200, and saw the counts move to
+  3 confirmed / 0 awaiting. The lookup tab returned OVERRULED with the quoted
+  sentence and "CONFIRMED BY PREVIEW OWNER". No console errors.
+- **Unauthenticated access, on a live server** — not just in tests:
+  `/api/v1/drafting`, `/api/v1/matters`, `/api/v1/procedure/hearings`,
+  `/api/v1/citator/summary` and `/api/v1/contracts` all answer **401** with no
+  session and 200 with one. `/health` and the `/api/v1/tools/*` calculators
+  still answer 200, as intended.
+
+## What I did not verify
+
+- **No screenshot.** The browser pane was not displayed, so the page could not
+  composite frames. Every check above is from the page's text and accessibility
+  tree, which is stronger evidence of behaviour than an image but does not tell
+  you whether it *looks* right.
+- **Only the pages I opened.** Login, matters and citator were exercised. The
+  other forty-odd routes in the sidebar were not.
+- **One unexplained miss.** An earlier Confirm click produced no network request
+  at all, on a tab whose page had loaded while the API was briefly down. On a
+  clean load with both servers healthy the same click works every time. I could
+  not reproduce the failure and cannot fully explain it, so it is recorded here
+  rather than written off.

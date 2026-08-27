@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LockIcon, ShieldIcon, UsersIcon } from "@/components/icons";
 import { MatterSecurityPanel } from "@/components/matter-security-panel";
@@ -26,6 +27,7 @@ const roleLabel: Record<OrganizationRole, string> = {
 };
 
 export function SecurityWorkspace() {
+  const router = useRouter();
   const [overview, setOverview] = useState<SecurityOverview | null>(null);
   const [members, setMembers] = useState<SecurityMember[]>([]);
   const [audit, setAudit] = useState<SecurityAuditEntry[]>([]);
@@ -71,7 +73,7 @@ export function SecurityWorkspace() {
   }
 
   async function logout() {
-    try { await securityLogout(); } finally { window.location.href = "/login"; }
+    try { await securityLogout(); } finally { router.push("/login"); }
   }
 
   if (error && !overview) {

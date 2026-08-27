@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.billing import Invoice
@@ -25,8 +25,7 @@ from app.models.operations import WorkflowTask
 from app.models.procedure import Hearing, MatterDeadline
 from app.models.search import SearchEntityType
 from app.models.search_index import (
-    DuplicateRelationKind, SearchDuplicateRelation, SearchIndexEntry, SearchIndexHealthSnapshot,
-    SearchIndexJob, SearchIndexJobKind, SearchIndexJobStatus, SearchPerformancePreference,
+    DuplicateRelationKind, SearchDuplicateRelation, SearchIndexEntry, SearchIndexJob, SearchIndexJobKind, SearchIndexJobStatus, SearchPerformancePreference,
 )
 from app.services.billing.service import _visible_billing_client_ids
 from app.services.language.detector import detect_language

@@ -15,6 +15,7 @@ from app.db.base import Base
 from app.models import *  # noqa: F401,F403
 from app.models.drafting import LegalDraft, LegalDraftSection, LegalDraftStatus
 from app.models.filing import FilingPackage, FilingPackageStatus
+from app.models.intelligence import FactType, MatterFact
 from app.models.matter import Matter, MatterParty, PartyRole
 from app.models.security import Organization, OrganizationMembership, OrganizationRole, SecurityUser
 from app.services.drafting import readiness
@@ -122,6 +123,61 @@ async def test_approved_draft_clears_the_pleadings_check(db, monkeypatch) -> Non
     assert result["ok"] is True
 
 
+async def _draft_with_body(db: AsyncSession, matter: Matter, body_en: str, section_key: str = "facts") -> LegalDraft:
+    draft = LegalDraft(
+        matter_id=matter.id,
+        title="Draft",
+        draft_type="application",
+        status=LegalDraftStatus.DRAFT,
+        language="en",
+    )
+    db.add(draft)
+    await db.flush()
+    db.add(
+        LegalDraftSection(
+            draft_id=draft.id,
+            section_key=section_key,
+            title_en="Facts",
+            body_en=body_en,
+            position=1,
+        )
+    )
+    await db.commit()
+    return draft
+
+
+async def test_amount_check_compares_numbers_not_substrings(db) -> None:
+    """A draft that writes a recorded amount in different formatting is
+    consistent; one that omits the figure is flagged. The comparison must be
+    numeric, so `100000` matches a recorded `₹ 1,00,000`."""
+    actor = await make_actor(db)
+    matter = await make_matter(db, actor)
+    db.add(
+        MatterFact(
+            matter_id=matter.id,
+            fact_key="principal",
+            fact_type=FactType.MONEY,
+            category="claim",
+            label="Principal amount",
+            value_text="₹ 1,00,000",
+            normalized_value="100000",
+        )
+    )
+    await db.commit()
+
+    # Same figure, different formatting — must NOT be flagged.
+    matching = await _draft_with_body(
+        db, matter, "The defendant owes the plaintiff Rs. 100000 as principal."
+    )
+    report = await draft_verify.verify_draft(db, matching)
+    assert not any(f["rule_code"] == "amount.recorded.missing" for f in report["findings"])
+
+    # Figure absent from the draft — must be flagged.
+    omitting = await _draft_with_body(db, matter, "The defendant owes the plaintiff the principal amount.")
+    report = await draft_verify.verify_draft(db, omitting)
+    assert any(f["rule_code"] == "amount.recorded.missing" for f in report["findings"])
+
+
 async def test_trust_score_is_reproducible(db, monkeypatch) -> None:
     actor = await make_actor(db)
     matter = await make_matter(db, actor)
@@ -171,3 +227,65 @@ async def test_trust_score_is_reproducible(db, monkeypatch) -> None:
     # Missing facts/grounds sections are flagged as high — that's the point.
     assert first["high_count"] >= 1
     assert any(f["rule_code"].startswith("missing.element") for f in first["findings"])
+
+
+async def test_amount_in_draft_without_a_recorded_fact_is_flagged(db) -> None:
+    """The dangerous direction: a figure the draft asserts that nothing on the
+    file backs. A number a court reads as pleaded must trace to a recorded
+    fact, so this is a high finding, not a medium one."""
+    actor = await make_actor(db)
+    matter = await make_matter(db, actor)
+    db.add(
+        MatterFact(
+            matter_id=matter.id,
+            fact_key="principal",
+            fact_type=FactType.MONEY,
+            category="claim",
+            label="Principal amount",
+            value_text="₹ 1,00,000",
+            normalized_value="100000",
+        )
+    )
+    await db.commit()
+
+    unbacked = await _draft_with_body(
+        db,
+        matter,
+        "The defendant owes Rs. 100000 as principal and ₹ 5,00,000 as damages.",
+    )
+    report = await draft_verify.verify_draft(db, unbacked)
+    findings = [f for f in report["findings"] if f["rule_code"] == "amount.draft.unbacked"]
+    assert findings, "an amount with no recorded fact behind it must be flagged"
+    assert any("500,000" in f["title"] for f in findings)
+    assert all(f["level"] == "high" for f in findings)
+    # The backed figure must not be flagged.
+    assert not any("100,000" in f["title"] for f in findings)
+
+
+async def test_section_numbers_and_years_are_not_mistaken_for_amounts(db) -> None:
+    """A bare four-digit run in a pleading is usually a year or a section
+    number. Without a currency marker it must not raise an amount finding."""
+    actor = await make_actor(db)
+    matter = await make_matter(db, actor)
+    db.add(
+        MatterFact(
+            matter_id=matter.id,
+            fact_key="principal",
+            fact_type=FactType.MONEY,
+            category="claim",
+            label="Principal amount",
+            value_text="₹ 1,00,000",
+            normalized_value="100000",
+        )
+    )
+    await db.commit()
+
+    draft = await _draft_with_body(
+        db,
+        matter,
+        "Under section 138 of the Negotiable Instruments Act, 1881, as amended in 2018, "
+        "the plaintiff claims Rs. 100000.",
+    )
+    report = await draft_verify.verify_draft(db, draft)
+    findings = [f for f in report["findings"] if f["rule_code"] == "amount.draft.unbacked"]
+    assert not findings, f"years/section numbers must not be flagged as amounts: {findings}"

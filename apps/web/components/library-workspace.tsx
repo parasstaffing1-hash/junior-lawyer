@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Search, Headphones, Play, ChevronRight, FileText } from "lucide-react";
+import { BookOpen, Search, Headphones, ChevronRight, FileText } from "lucide-react";
 
 export function LibraryWorkspace() {
   const [searchQuery, setSearchQuery] = useState("");

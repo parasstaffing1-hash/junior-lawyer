@@ -1,6 +1,6 @@
-# AI Junior Lawyer — Complete Source · 0.29.0-rc.1
+# AI Junior Lawyer — Complete Source · 0.30.0-rc.1
 
-India-first, Hindi/English/Hinglish legal operating system built with a **deterministic-first, local-first** architecture. This consolidated source package contains the complete implementation through Case Lookup and Legal Remedy Analysis. Version `0.29.0-rc.1` passes the repository source/legal/security/migration gates; representative staging, provider, recovery and lawyer-pilot validation are still required before production use. Paid AI remains optional and is not required for the deterministic core.
+India-first, Hindi/English/Hinglish legal operating system built with a **deterministic-first, local-first** architecture. This consolidated source package contains the complete implementation through Citator, Practice Copilot, Due Diligence Data Rooms, Regulatory Change Alerts, Transcript Intelligence, eDiscovery, Case Lookup, and Legal Remedy Analysis. Version `0.30.0-rc.1` passes the repository source/legal/security/migration gates; representative staging, provider, recovery and lawyer-pilot validation are still required before production use. Paid AI remains optional and is not required for the deterministic core.
 
 ## Batch 29 — Case Lookup + Legal Remedy Analysis
 
@@ -1517,4 +1517,4 @@ The skipped async tests require `aiosqlite`, which is already declared in projec
 This is an application billing/accounting foundation, not a substitute for tax/accounting review and not a banking or trust-account certification. Before production use, reconcile invoices/payments against the firm's accounting system, implement jurisdiction-specific tax controls, decide the firm's trust/client-money accounting requirements, and security-test the external portal independently.
 ## Historical Batch 28 · Release Candidate 1
 
-Batch 28 RC1 (`0.28.0-rc.1`, database revision `20260808_0027`) predates the Batch-29 Case Lookup and Legal Remedy Analysis feature and is therefore superseded as release evidence. The RC validation framework remains in the codebase, but production/pilot validation must be rerun against `0.29.0-rc.1` / `20260808_0028`, including the new critical Case Lookup + Remedy scenario and lawyer-reviewed active remedy packs.
+Batch 28 RC1 (`0.28.0-rc.1`, database revision `20260808_0027`) predates subsequent feature changes and is therefore superseded as release evidence. The RC validation framework remains in the codebase, but production/pilot validation must be run against `0.30.0-rc.1` / `20260818_0050`, including the critical validation scenarios and lawyer-reviewed active remedy packs.

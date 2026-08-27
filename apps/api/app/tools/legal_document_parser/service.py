@@ -4,7 +4,6 @@ import hashlib
 import re
 from datetime import datetime, timezone
 from io import BytesIO
-from pathlib import Path
 from statistics import median
 from zipfile import BadZipFile, ZipFile
 

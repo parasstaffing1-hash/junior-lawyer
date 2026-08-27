@@ -125,7 +125,7 @@ def generate_docx(draft: LegalDraft, *, version_number: int) -> tuple[str, str, 
 
     for section in sorted(draft.sections, key=lambda item: item.position):
         marker = "✓" if section.reviewed else "○"
-        p = document.add_paragraph(f"{marker} {section.position}. {section.title_en}")
+        document.add_paragraph(f"{marker} {section.position}. {section.title_en}")
         if section.sources:
             for source in section.sources[:8]:
                 locator = f" — {source.locator}" if source.locator else ""

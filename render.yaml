@@ -7,55 +7,140 @@ services:
     env: docker
     rootDir: apps/api
     dockerfilePath: ./Dockerfile.production
-    # Production requires a paid plan: free instances sleep and cold-start,
-    # which breaks the approval-gate guarantee that a lawyer can always reach
-    # pending actions. Do not drop this back to `free`.
     plan: starter
-    # The health router is mounted at the root (not under /api/v1); /health/live
-    # is the liveness probe. The previous value (/api/v1/health/liveness) does
-    # not exist and would fail Render's health checks.
     healthCheckPath: /health/live
     envVars:
-      # Database connection (Will be configured securely in dashboard)
+      # Database connection (Configured securely in dashboard)
       - key: DATABASE_URL
         sync: false
-        
-      # LLM provider. These names must match app/core/config.py exactly —
-      # Settings ignores anything else, so a key under a different name leaves
-      # AI silently disabled rather than failing loudly.
+
+      # Fail-closed security and audit configuration
+      - key: SECURITY_ENFORCE_AUTH
+        value: "true"
+      - key: SECURITY_COOKIE_SECURE
+        value: "true"
+      - key: SECURITY_COOKIE_SAMESITE
+        value: "lax"
+      - key: API_DOCS_ENABLED
+        value: "false"
+      - key: SECURITY_AUDIT_HMAC_KEY
+        sync: false
+      - key: SECURITY_PRIVACY_HASH_KEY
+        sync: false
+      - key: SECURITY_BOOTSTRAP_SECRET
+        sync: false
+
+      # Shared Redis Distributed Rate Limiting (Required for horizontally scalable multi-replica deployment)
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_BACKEND
+        value: "redis"
+      - key: REDIS_URL
+        sync: false
+
+      # Durable S3-compatible Object Storage (AWS S3 / Cloudflare R2 / MinIO)
+      - key: STORAGE_BACKEND
+        value: "s3"
+      - key: STORAGE_S3_ENDPOINT_URL
+        sync: false
+      - key: STORAGE_S3_REGION
+        value: "us-east-1"
+      - key: STORAGE_S3_BUCKET
+        sync: false
+      - key: STORAGE_S3_ACCESS_KEY
+        sync: false
+      - key: STORAGE_S3_SECRET_KEY
+        sync: false
+      - key: STORAGE_S3_SECURE
+        value: "true"
+
+      # Background processing
+      - key: BACKGROUND_JOBS_ENABLED
+        value: "true"
+
+      # LLM provider configuration
       - key: AI_ENABLED
-        value: true
+        value: "true"
       - key: AI_REMOTE_ENABLED
-        value: true
-      # Gemini exposes an OpenAI-compatible surface, so no adapter is needed.
+        value: "true"
       - key: AI_REMOTE_BASE_URL
-        value: https://generativelanguage.googleapis.com/v1beta/openai
+        value: "https://generativelanguage.googleapis.com/v1beta/openai"
       - key: AI_REMOTE_MODEL
-        value: gemini-3.5-flash
-      # Secrets: set the values in the Render dashboard, never in this file.
+        value: "gemini-2.5-flash"
       - key: AI_REMOTE_API_KEY
         sync: false
-      # Optional, comma separated. Rotated on 429/5xx so one exhausted free-tier
-      # key does not stall every AI feature.
       - key: AI_REMOTE_API_KEY_FALLBACKS
         sync: false
-      # Remote calls stay opt-in per request; the local tier is unused in
-      # production because there is no model server alongside the container.
       - key: AI_LOCAL_ENABLED
-        value: false
+        value: "false"
 
-
-      # General settings
+      # General environment settings
       - key: APP_ENV
-        value: production
+        value: "production"
       - key: DEBUG
-        value: false
+        value: "false"
+      - key: APP_VERSION
+        value: "0.30.0-rc.1"
       - key: FRONTEND_ORIGINS
-        # Not a secret, but it is unknowable until the first deploy: set it in
-        # the dashboard to the deployed web service's URL exactly (no trailing
-        # slash). A wrong value here silently blocks every browser session via
-        # CORS, so it must be verified after deploy, not guessed before it.
         sync: false
+
+  # ==========================================
+  # Background Worker Service (Python)
+  # ==========================================
+  - type: worker
+    name: junior-lawyer-worker
+    env: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile.production
+    dockerCommand: sh -c 'python scripts/run_worker.py --organization-id "$WORKER_ORGANIZATION_ID" --queues documents,search,evidence,analytics,operations,corpus,bundles,maintenance,default'
+    plan: starter
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKER_ORGANIZATION_ID
+        sync: false
+      - key: STORAGE_BACKEND
+        value: "s3"
+      - key: STORAGE_S3_ENDPOINT_URL
+        sync: false
+      - key: STORAGE_S3_REGION
+        value: "us-east-1"
+      - key: STORAGE_S3_BUCKET
+        sync: false
+      - key: STORAGE_S3_ACCESS_KEY
+        sync: false
+      - key: STORAGE_S3_SECRET_KEY
+        sync: false
+      - key: STORAGE_S3_SECURE
+        value: "true"
+      - key: BACKGROUND_JOBS_ENABLED
+        value: "true"
+      - key: APP_ENV
+        value: "production"
+      - key: APP_VERSION
+        value: "0.30.0-rc.1"
+
+  # ==========================================
+  # Maintenance Scheduler Service (Singleton)
+  # ==========================================
+  - type: worker
+    name: junior-lawyer-scheduler
+    env: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile.production
+    dockerCommand: sh -c 'python scripts/run_maintenance_scheduler.py --organization-id "$WORKER_ORGANIZATION_ID" --poll 60'
+    plan: starter
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKER_ORGANIZATION_ID
+        sync: false
+      - key: BACKGROUND_JOBS_ENABLED
+        value: "true"
+      - key: APP_ENV
+        value: "production"
+      - key: APP_VERSION
+        value: "0.30.0-rc.1"
 
   # ==========================================
   # Frontend Web Service (Next.js)
@@ -64,14 +149,11 @@ services:
     name: junior-lawyer-web
     env: node
     rootDir: apps/web
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci && npm run build
     startCommand: npm start
-    # Paid plan: see the API service comment — free instances sleep.
     plan: starter
     envVars:
-      # Baked into the web bundle at build time; must be the deployed API
-      # service's public URL. Verify it matches after the first deploy.
       - key: NEXT_PUBLIC_API_URL
         value: https://junior-lawyer-api.onrender.com
       - key: NODE_ENV
-        value: production
+        value: "production"

@@ -19,7 +19,7 @@ from app.models.portal import (
     PortalRequestStatus, PortalSenderType, PortalShareType, PortalUserStatus,
 )
 from app.models.security import AccessEffect, AuditOutcome, ConfidentialityLevel, DocumentAccessLevel, MatterAccessLevel, MatterAccessMode, Organization, OrganizationRole
-from app.schemas.portal import PortalMessageCreate, PortalRequestCreate, PortalShareCreate
+from app.schemas.portal import PortalRequestCreate, PortalShareCreate
 from app.services.documents.storage import resolve_storage_key
 from app.services.security.audit import append_audit_event
 from app.services.security.context import ActorContext

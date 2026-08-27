@@ -21,7 +21,6 @@ from app.models.analytics import (
     AnalyticsScope,
     AnalyticsSnapshot,
     ClientHealthSnapshot,
-    GoalComparison,
     MatterHealthSnapshot,
     MemberPerformanceSnapshot,
     MetricDirection,

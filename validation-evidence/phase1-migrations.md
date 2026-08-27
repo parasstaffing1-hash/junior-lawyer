@@ -36,24 +36,24 @@ and the playbook constraints are proper drop-then-create pairs).
 ```bash
 # from apps/api, with DATABASE_URL set to the local instance
 
-python -m alembic upgrade head        # 0001 → 0046, clean
-python -m alembic heads               # 20260815_0046 (head) — single head
-python -m alembic current             # 20260815_0046 (head)
-python -m alembic downgrade 20260815_0038   # 0046 → 0038, clean
-python -m alembic current             # 20260815_0038
-python -m alembic upgrade head        # 0038 → 0046, clean
-python -m alembic current             # 20260815_0046 (head)
+python -m alembic upgrade head        # 0001 → 0050, clean
+python -m alembic heads               # 20260818_0050 (head) — single head
+python -m alembic current             # 20260818_0050 (head)
+python -m alembic downgrade 20260815_0049   # 0050 → 0049, clean
+python -m alembic current             # 20260815_0049
+python -m alembic upgrade head        # 0049 → 0050, clean
+python -m alembic current             # 20260818_0050 (head)
 ```
 
 ## Results
 
 | Check | Result |
 |---|---|
-| Single head | `20260815_0046 (head)` ✓ |
-| Upgrade 0001→0046 | clean ✓ |
-| Downgrade 0046→0038 (through all new migrations) | clean ✓ |
-| Upgrade 0038→0046 round-trip | clean ✓ |
-| Applied revision | `20260815_0046` |
+| Single head | `20260818_0050 (head)` ✓ |
+| Upgrade 0001→0050 | clean ✓ |
+| Downgrade 0050→0049 (round-trip) | clean ✓ |
+| Upgrade 0049→0050 round-trip | clean ✓ |
+| Applied revision | `20260818_0050` |
 | Tables in `public` schema at head | 282 |
 | Type widening in 0043 (`agent_recipe_key`) | applied cleanly ✓ |
 | 22 new tables (medical, eDiscovery, filing, workflow, actions, judge) | created ✓ |

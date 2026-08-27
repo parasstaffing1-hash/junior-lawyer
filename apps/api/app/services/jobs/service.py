@@ -6,7 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, not_, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import (
@@ -18,9 +18,9 @@ from app.models.document import Document
 from app.models.evidence import EvidenceBundle
 from app.models.security import OrganizationRole, MatterAccessLevel, DocumentAccessLevel
 from app.services.security.permissions import decide_document_access, decide_matter_access
-from app.services.jobs.engine import PRIORITY_VALUE, can_retry, progress_percent, retry_at, utcnow
+from app.services.jobs.engine import PRIORITY_VALUE, can_retry, retry_at, utcnow
 from app.services.jobs.handlers import execute_handler
-from app.services.security.context import ActorContext, reset_current_actor, set_current_actor
+from app.services.security.context import ActorContext
 
 MANAGER_ROLES = {OrganizationRole.OWNER, OrganizationRole.ADMIN, OrganizationRole.PARTNER}
 DEFAULT_QUEUE_BY_KIND = {
@@ -41,6 +41,7 @@ DEFAULT_QUEUE_BY_KIND = {
     JobKind.SYSTEM_HEALTH_CHECK: "maintenance",
     JobKind.BACKUP_RUN: "maintenance",
     JobKind.RESTORE_VERIFY: "maintenance",
+    JobKind.REGULATORY_CHECK: "corpus",
 }
 
 
@@ -50,7 +51,7 @@ def _require_manager(actor: ActorContext) -> None:
 
 
 async def _authorize_and_normalize_job(db: AsyncSession, actor: ActorContext, kind: JobKind, payload: dict, matter_id: UUID | None) -> UUID | None:
-    manager_only = {JobKind.SEARCH_ORG_REBUILD, JobKind.SEARCH_DUPLICATE_SCAN, JobKind.ANALYTICS_SNAPSHOT, JobKind.ANALYTICS_RISK_REBUILD, JobKind.OPERATIONS_DUE_SWEEP, JobKind.CORPUS_RESOLVE_CITATIONS, JobKind.LEGAL_DATA_FEED_SYNC, JobKind.LEGAL_DATA_INTEGRITY_SWEEP, JobKind.SYSTEM_HEALTH_CHECK, JobKind.BACKUP_RUN, JobKind.RESTORE_VERIFY}
+    manager_only = {JobKind.SEARCH_ORG_REBUILD, JobKind.SEARCH_DUPLICATE_SCAN, JobKind.ANALYTICS_SNAPSHOT, JobKind.ANALYTICS_RISK_REBUILD, JobKind.OPERATIONS_DUE_SWEEP, JobKind.CORPUS_RESOLVE_CITATIONS, JobKind.LEGAL_DATA_FEED_SYNC, JobKind.LEGAL_DATA_INTEGRITY_SWEEP, JobKind.SYSTEM_HEALTH_CHECK, JobKind.BACKUP_RUN, JobKind.RESTORE_VERIFY, JobKind.REGULATORY_CHECK}
     if kind in manager_only:
         _require_manager(actor)
     if kind in {JobKind.DOCUMENT_REPROCESS, JobKind.SEARCH_DOCUMENT_REINDEX}:

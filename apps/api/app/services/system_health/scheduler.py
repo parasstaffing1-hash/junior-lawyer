@@ -119,4 +119,14 @@ async def tick(db: AsyncSession, organization_id: UUID) -> dict:
     )
     queued.append({"kind": job.kind.value if hasattr(job.kind, "value") else str(job.kind), "job_id": str(job.id)})
 
+    # Batch 48 · regulatory change alerts: once per day per organization, so a
+    # new amendment surfaces without anyone pressing the button. The idempotency
+    # key is the day bucket — a tick that runs twice in a day queues once.
+    day_bucket = int(now.timestamp() // 86400)
+    job = await jobs_service.enqueue(
+        db, actor, kind=JobKind.REGULATORY_CHECK, payload={}, priority=JobPriority.LOW,
+        resource_type="regulatory", idempotency_key=f"scheduled-regulatory:{day_bucket}",
+    )
+    queued.append({"kind": job.kind.value if hasattr(job.kind, "value") else str(job.kind), "job_id": str(job.id)})
+
     return {"organization_id": str(organization_id), "checked_at": now.astimezone(timezone.utc).isoformat(), "queued": queued, "queued_count": len(queued)}

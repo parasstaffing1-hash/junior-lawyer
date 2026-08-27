@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 API = ROOT / "apps" / "api"
 WEB = ROOT / "apps" / "web"
-PREVIOUS_REVISION = "20260808_0027"
+PREVIOUS_REVISION = "20260815_0049"
 
 
 def run(name: str, command: list[str], cwd: Path, env: dict[str, str] | None = None) -> dict:

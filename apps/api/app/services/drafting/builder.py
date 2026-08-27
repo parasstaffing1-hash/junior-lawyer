@@ -271,7 +271,8 @@ def build_sections(definition: dict, draft_type: str, context: dict, questionnai
     contradiction_en, contradiction_sources = _contradiction_block(contradictions)
     contradiction_hi, _ = _contradiction_block(contradictions, hindi=True)
 
-    custom = lambda key: str(questionnaire.get(key) or "").strip()
+    def custom(key: str) -> str:
+        return str(questionnaire.get(key) or "").strip()
     body: dict[str, tuple[str, str, list[dict]]] = {
         "caption": (
             f"IN THE {court_name.upper()}\n{case_number}\n{matter_title}",

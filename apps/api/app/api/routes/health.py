@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 from fastapi import APIRouter, Response, status
 from sqlalchemy import text
@@ -37,6 +36,11 @@ async def readiness(response: Response) -> dict:
 
     storage = await asyncio.to_thread(check_storage_health)
     checks["storage"] = storage
+
+    if settings.app_env == "production" or str(settings.rate_limit_backend).casefold() == "redis" or settings.redis_url:
+        from app.services.security.rate_limit import check_redis_health
+        checks["redis"] = await check_redis_health()
+
     ready = all(bool(row.get("ready")) for row in checks.values())
     if not ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

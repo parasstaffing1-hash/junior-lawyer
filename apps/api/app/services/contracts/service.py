@@ -23,7 +23,7 @@ from app.models.contract import (
     ContractVersion,
 )
 from app.models.matter import Matter
-from app.models.security import MatterAccessLevel, OrganizationRole
+from app.models.security import MatterAccessLevel
 from app.services.security.context import get_current_actor
 from app.services.security.permissions import ROLE_BASE_LEVEL, decide_matter_access, visible_matter_ids
 from app.schemas.contract import (

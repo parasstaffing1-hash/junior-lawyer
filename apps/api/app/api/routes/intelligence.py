@@ -5,9 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.intelligence import (
-    ContradictionStatus,
-    FactStatus,
-    ReviewStatus,
     StatementKind,
 )
 from app.schemas.intelligence import (

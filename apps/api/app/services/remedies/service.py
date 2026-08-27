@@ -3,11 +3,11 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.case_lookup import SavedCase, SavedCaseOrder, SavedCaseJudgment
+from app.models.case_lookup import SavedCase
 from app.models.document import Document
 from app.models.drafting import DraftSourceType, LegalDraftLanguage, LegalDraftType
 from app.models.matter import Matter

@@ -166,7 +166,6 @@ async def universal_search(
             page_number = page.page_number if page else None
             page_text = page.text if page else ''
             page_suffix = f' · page {page_number}' if page_number else ''
-            page_query = f'&page={page_number}' if page_number else ''
             candidates.append(_candidate(SearchEntityType.DOCUMENT, doc.id, title,
                 subtitle=f"{matter_titles.get(doc.matter_id, 'Matter')}{page_suffix}", text=page_text,
                 href=f"/documents/{doc.id}?page={page_number or 1}",

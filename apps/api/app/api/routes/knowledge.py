@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.models.knowledge import KnowledgeAssetKind, KnowledgeAssetStatus, SanitizationStatus
+from app.models.knowledge import KnowledgeAssetKind, KnowledgeAssetStatus
 from app.schemas.knowledge import (
     AnnotationCreate, AnnotationRead, KnowledgeAssetCreate, KnowledgeAssetDetail, KnowledgeAssetRead,
     KnowledgeAssetUpdate, KnowledgeCollectionCreate, KnowledgeCollectionRead, KnowledgeDashboard,

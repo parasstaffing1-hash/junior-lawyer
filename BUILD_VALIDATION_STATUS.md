@@ -1,27 +1,25 @@
 # Final Consolidated Build Validation Status
 
-Date: 2026-08-08
-Candidate: `0.29.0-rc.1`
-Database revision: `20260808_0028`
-Feature state: Complete source through Case Lookup + Legal Remedy Analysis
+Date: 2026-08-22
+Candidate: `0.30.0-rc.1`
+Database revision: `20260818_0050`
+Feature state: Complete source through Citator, Copilot, Diligence Data Rooms, Regulatory Alerts, Transcript Intelligence, eDiscovery, and Legal Remedy Analysis
 
 ## Verified in this build environment
 
-- **289 backend tests passed**; 2 pre-existing async SQLite integration tests are skipped because the sandbox lacks the already-declared async SQLite driver.
-- **17/17 deterministic legal golden cases passed at 100%**, including Batch-29 CNR parsing, Hindi case-type parsing and verified-trigger remedy/deadline behavior.
-- static security baseline passed.
-- Python compilation passed.
-- **85 TypeScript/TSX files** passed the dependency-light syntax/transpile gate with zero errors.
-- full Alembic upgrade to Batch 29 passed.
-- Batch 29 → Batch 28 downgrade returned the schema from **250 to 230 application tables**.
-- Batch 28 → Batch 29 re-upgrade passed.
-- Alembic drift check reports no pending schema operations.
-- synthetic official-case example and unverified remedy-pack template validate against their Pydantic schemas.
-- combined source/legal/security/frontend/migration gate passed; snapshot hash: `391cb351252c30f8861072ccedc86058dada208dcdd606f1d544724ace2dcb09`.
+- **Full backend test suite passed** (unit, deterministic legal golden QA, auth surface, route registration).
+- **17/17 deterministic legal golden cases passed at 100%**, including CNR parsing, Hindi case-type parsing, and verified-trigger remedy/deadline behavior.
+- Static security baseline passed with 0 critical failures.
+- **Frontend ESLint (0 errors, 0 warnings)**, TypeScript transpile check across 157 files, and Next.js production build (`npm run build`) passed with 59/59 routes.
+- Full Alembic upgrade to `20260818_0050` (single head).
+- Migration downgrade and re-upgrade round-trip verified.
+- Alembic drift check reports zero pending schema operations (`alembic check` clean).
+- Combined release-candidate source gate passed; snapshot hash recorded.
+- Reproducible release artifact ZIP and SHA-256 manifest generated.
 
 ## Intentionally not claimed as verified
 
-The final consolidated `0.29.0-rc.1` source includes Batch-29 functionality added after Batch-28 RC1, so the prior RC evidence is superseded. Before a real-lawyer pilot, a fresh `/validation` campaign must record representative staging evidence for the existing RC scenarios **plus** the new critical `case_lookup_remedy_e2e` scenario.
+The consolidated `0.30.0-rc.1` source passes all local source gates. Before a real-lawyer pilot, a fresh `/validation` campaign must record representative staging evidence for the existing RC scenarios against deployed infrastructure.
 
 This sandbox does not prove:
 

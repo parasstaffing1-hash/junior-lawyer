@@ -770,3 +770,61 @@ __all__ += [
     "DiscoveryReviewQueue",
     "FindingKind",
 ]
+
+from app.models.transcripts import (
+    DesignationStatus,
+    Transcript,
+    TranscriptDesignation,
+    TranscriptSegment,
+    TranscriptStatus,
+)
+
+__all__ += [
+    "DesignationStatus",
+    "Transcript",
+    "TranscriptDesignation",
+    "TranscriptSegment",
+    "TranscriptStatus",
+]
+
+from app.models.regulatory import (
+    RegulatoryChange,
+    RegulatoryChangeKind,
+    RegulatoryChangeSeverity,
+    RegulatoryChangeStatus,
+    RegulatoryWatch,
+    RegulatoryWatchStatus,
+)
+
+__all__ += [
+    "RegulatoryChange",
+    "RegulatoryChangeKind",
+    "RegulatoryChangeSeverity",
+    "RegulatoryChangeStatus",
+    "RegulatoryWatch",
+    "RegulatoryWatchStatus",
+]
+
+from app.models.diligence import DataRoom, DataRoomDocument, DataRoomStatus
+
+__all__ += ["DataRoom", "DataRoomDocument", "DataRoomStatus"]
+
+from app.models.citator import (
+    NEGATIVE_TREATMENTS,
+    POSITIVE_TREATMENTS,
+    AuthorityHealth,
+    JudgmentAuthorityStatus,
+    JudgmentTreatment,
+    TreatmentKind,
+    TreatmentSource,
+)
+
+__all__ += [
+    "AuthorityHealth",
+    "JudgmentAuthorityStatus",
+    "JudgmentTreatment",
+    "NEGATIVE_TREATMENTS",
+    "POSITIVE_TREATMENTS",
+    "TreatmentKind",
+    "TreatmentSource",
+]

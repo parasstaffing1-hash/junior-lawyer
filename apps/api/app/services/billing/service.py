@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.billing import (
     BillingRate, BillingRateCard, ClientLedgerEntry, Expense, ExpenseStatus, FeeArrangement,
-    Invoice, InvoiceLine, InvoiceLineKind, InvoiceStatus, InvoiceVersion, LedgerEntryType,
+    Invoice, InvoiceLine, InvoiceStatus, InvoiceVersion, LedgerEntryType,
     OrganizationBillingProfile, Payment, PaymentStatus,
 )
 from app.models.crm import Client, ClientAccessGrant, ClientSecurityProfile, MatterClientLink, TimeEntry, TimeEntryStatus

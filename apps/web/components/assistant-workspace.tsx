@@ -28,7 +28,7 @@ function human(value: string) { return value.replaceAll("_", " "); }
 function when(value: string) { return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
 function count(summary: Record<string, unknown>, key: string) { const value = summary[key]; return typeof value === "number" ? value : 0; }
 
-function renderTextWithCitations(text: string, sources: any[]) {
+function renderTextWithCitations(text: string, sources: Array<{ source_key: string; title: string; locator?: string | null }> = []) {
   if (!text) return null;
   return text.split('\n').map((line, lineIdx) => {
     const parts = line.split(/(\[S\d+\])/g);
@@ -38,7 +38,7 @@ function renderTextWithCitations(text: string, sources: any[]) {
           const match = part.match(/^\[(S\d+)\]$/);
           if (match) {
             const key = match[1];
-            const source = sources.find((s: any) => s.source_key === key);
+            const source = sources.find((s) => s.source_key === key);
             return (
               <span 
                 key={i} 
