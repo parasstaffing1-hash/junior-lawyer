@@ -44,13 +44,15 @@ from app.api.routes.procedure import router as procedure_router
 from app.api.routes.deployment import router as deployment_router
 from app.api.routes.validation import router as validation_router
 from app.core.config import settings
-from app.core.structured_logging import configure_structured_logging
+from app.core.startup_validation import run_startup_validation
+from app.core.structured_logging import configure_structured_logging, set_request_context, clear_context
 from app.db.base import Base
 from app.db.session import engine
 from app.services.security.middleware import SecurityMiddleware
 from app.services.security.rate_limit import RateLimitMiddleware
 
 configure_structured_logging()
+run_startup_validation()
 request_logger = logging.getLogger("junior_lawyer.http")
 
 # Import models before create_all so SQLAlchemy metadata contains every table.
@@ -128,6 +130,8 @@ app = FastAPI(
 @app.middleware("http")
 async def structured_request_log(request: Request, call_next):
     request_id = request.headers.get("x-request-id") or uuid4().hex
+    # Set context vars so ALL downstream log calls (services, DB, worker) include request_id.
+    set_request_context(req_id=request_id)
     started = time.perf_counter()
     try:
         response = await call_next(request)
@@ -135,6 +139,8 @@ async def structured_request_log(request: Request, call_next):
         latency = round((time.perf_counter() - started) * 1000)
         request_logger.exception("request_failed", extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": 500, "latency_ms": latency, "event": "http.request"})
         raise
+    finally:
+        clear_context()
     latency = round((time.perf_counter() - started) * 1000)
     response.headers["x-request-id"] = request_id
     request_logger.info("request_completed", extra={"request_id": request_id, "method": request.method, "path": request.url.path, "status_code": response.status_code, "latency_ms": latency, "event": "http.request"})

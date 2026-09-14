@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     storage_root: Path = Path("./data/documents")
     storage_backend: str = "local"
     storage_s3_endpoint_url: str | None = None
-    storage_s3_region: str = "us-east-1"
+    storage_s3_region: str = "auto"  # "auto" for Cloudflare R2, "us-east-1" for AWS S3
     storage_s3_bucket: str | None = None
     storage_s3_access_key: str | None = None
     storage_s3_secret_key: str | None = None
@@ -109,13 +109,18 @@ class Settings(BaseSettings):
     # client can spoof the header and evade rate limiting.
     security_trust_forwarded_for: bool = False
 
-    # Fixed-window rate limiting. Counters are per API process, so with multiple
-    # replicas the effective limit is per replica; a shared limiter belongs at
-    # the reverse proxy.
+    # Rate limiting backend: 'memory' (per-process) or 'redis' (shared across replicas).
+    # In redis mode, a missing/unavailable Redis causes FAIL CLOSED (503), never a silent fallback.
+    rate_limit_backend: str = "memory"
+    rate_limit_redis_url: str | None = None
     rate_limit_enabled: bool = True
     rate_limit_requests: int = 300
     rate_limit_window_seconds: int = 60
     rate_limit_auth_requests: int = 10
+
+    # Production secret validation. When true, the app refuses to start if critical
+    # secrets are missing or malformed.
+    enforce_production_secrets: bool = False
 
     # Batch 12 · external client portal uses a separate session namespace/trust boundary.
     portal_session_cookie_name: str = "jl_client_session"
@@ -123,6 +128,10 @@ class Settings(BaseSettings):
     portal_invite_hours: int = 168
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
 
     @property
     def ai_remote_fallback_api_keys(self) -> tuple[str, ...]:
@@ -135,6 +144,22 @@ class Settings(BaseSettings):
     def parse_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("frontend_origins", mode="after")
+    @classmethod
+    def validate_origins(cls, value: object) -> object:
+        """Validate frontend origins are secure in production."""
+        if not isinstance(value, list):
+            return value
+        import logging
+        logger = logging.getLogger(__name__)
+        for origin in value:
+            if origin.startswith("http://") and "localhost" not in origin:
+                logger.warning(
+                    "INSECURE_ORIGIN: Frontend origin uses HTTP (not HTTPS): %s",
+                    origin,
+                )
         return value
 
     @field_validator("storage_root", "backup_root", "storage_cache_root", "legal_data_import_root", mode="before")

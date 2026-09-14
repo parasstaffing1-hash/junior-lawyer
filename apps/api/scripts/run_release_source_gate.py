@@ -44,6 +44,9 @@ def main()->int:
     stages.append(run('legal-qa',[sys.executable,'scripts/run_local_qa_gate.py'],API))
     stages.append(run('security-baseline',[sys.executable,'scripts/run_security_baseline.py','--output',str(ROOT/'security-baseline-report.json')],API))
     stages.append(run('frontend-static',['node','scripts-transpile-check.cjs'],WEB))
+    stages.append(run('frontend-build',['npm','run','build'],WEB))
+    stages.append(run('docker-compose-validate',[sys.executable,'scripts/validate_docker_compose.py'],API))
+    stages.append(run('restore-drill',[sys.executable,'scripts/run_restore_drill.py'],API))
     with tempfile.TemporaryDirectory(prefix='jl-release-migration-') as td:
         db=Path(td)/'migration.db'; env={'DATABASE_URL':f'sqlite:///{db}'}
         up=run('migration-upgrade',['alembic','upgrade','head'],API,env)

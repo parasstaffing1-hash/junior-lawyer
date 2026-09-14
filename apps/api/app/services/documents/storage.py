@@ -158,22 +158,52 @@ def _safe_relative_key(storage_key: str) -> Path:
 
 
 def _s3_client():
+    """Create an S3-compatible client (works with AWS S3, Cloudflare R2, MinIO).
+
+    R2 specifics:
+    - Endpoint URL is REQUIRED (e.g. https://<account_id>.r2.cloudflarestorage.com)
+    - Region should be "auto" for R2
+    - Access keys are R2 API tokens, not AWS IAM credentials
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
     try:
         import boto3
-    except ImportError as exc:  # pragma: no cover - dependency is declared for production builds
+    except ImportError as exc:  # pragma: no cover
         raise RuntimeError("S3 storage requires boto3") from exc
     if not settings.storage_s3_bucket:
         raise RuntimeError("STORAGE_S3_BUCKET is required for S3 storage")
+
+    # R2 requires an explicit endpoint URL.
+    endpoint = settings.storage_s3_endpoint_url
+    if not endpoint:
+        # If bucket looks like an R2 bucket (contains a hash), warn.
+        bucket = settings.storage_s3_bucket or ""
+        if "." in bucket and len(bucket.split(".")[0]) > 10:
+            logger.warning(
+                "STORAGE_S3_ENDPOINT_URL is not set but bucket '%s" " looks like a Cloudflare R2 bucket. "
+                "R2 requires an explicit endpoint URL.",
+                bucket,
+            )
+
     kwargs = {
         "service_name": "s3",
         "region_name": settings.storage_s3_region,
     }
-    if settings.storage_s3_endpoint_url:
-        kwargs["endpoint_url"] = settings.storage_s3_endpoint_url
+    if endpoint:
+        kwargs["endpoint_url"] = endpoint
     if settings.storage_s3_access_key:
         kwargs["aws_access_key_id"] = settings.storage_s3_access_key
     if settings.storage_s3_secret_key:
         kwargs["aws_secret_access_key"] = settings.storage_s3_secret_key
+
+    # storage_s3_secure controls SSL verification. Some R2/MinIO setups
+    # need verify=False for self-signed certs.
+    if not settings.storage_s3_secure:
+        kwargs["verify"] = False
+        logger.info("S3 SSL verification disabled (STORAGE_S3_SECURE=false)")
+
     return boto3.client(**kwargs)
 
 def _gdrive_service():
@@ -330,11 +360,37 @@ def delete_storage_key(storage_key: str | None) -> None:
 def check_storage_health() -> dict:
     backend = settings.storage_backend.casefold()
     if backend == "s3":
+        # Validate R2/S3 configuration before attempting connection.
+        if not settings.storage_s3_bucket:
+            return {"ready": False, "backend": "s3", "error": "STORAGE_S3_BUCKET not configured"}
+        if not settings.storage_s3_endpoint_url:
+            return {
+                "ready": False,
+                "backend": "s3",
+                "error": "STORAGE_S3_ENDPOINT_URL not set (required for Cloudflare R2)",
+            }
+        if not settings.storage_s3_access_key or not settings.storage_s3_secret_key:
+            return {
+                "ready": False,
+                "backend": "s3",
+                "error": "STORAGE_S3_ACCESS_KEY or STORAGE_S3_SECRET_KEY not set",
+            }
         try:
             _s3_client().head_bucket(Bucket=settings.storage_s3_bucket)
-            return {"ready": True, "backend": "s3", "bucket": settings.storage_s3_bucket}
+            return {
+                "ready": True,
+                "backend": "s3",
+                "bucket": settings.storage_s3_bucket,
+                "endpoint": settings.storage_s3_endpoint_url,
+                "region": settings.storage_s3_region,
+            }
         except Exception as exc:
-            return {"ready": False, "backend": "s3", "error": type(exc).__name__}
+            return {
+                "ready": False,
+                "backend": "s3",
+                "error": type(exc).__name__,
+                "detail": str(exc)[:200],
+            }
     if backend == "gdrive":
         try:
             service = _gdrive_service()
@@ -358,20 +414,37 @@ def check_storage_health() -> dict:
 
 
 def backup_object_storage_to_zip(archive: zipfile.ZipFile, *, prefix: str = "object-storage") -> int:
-    """Stream S3-compatible source objects into an already-open ZIP backup."""
+    """Stream S3-compatible source objects into an already-open ZIP backup.
+
+    Works with AWS S3 and Cloudflare R2. R2 uses the same S3 API but
+    pagination may behave differently with very large buckets.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
     if settings.storage_backend.casefold() != "s3":
         return 0
     client = _s3_client()
     count = 0
+    errors = 0
     paginator = client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=settings.storage_s3_bucket):
-        for item in page.get("Contents", []):
-            key = str(item.get("Key") or "")
-            if not key:
-                continue
-            relative = _safe_relative_key(key)
-            arcname = (Path(prefix) / relative).as_posix()
-            with archive.open(arcname, "w") as target:
-                client.download_fileobj(settings.storage_s3_bucket, key, target)
-            count += 1
+    try:
+        for page in paginator.paginate(Bucket=settings.storage_s3_bucket):
+            for item in page.get("Contents", []):
+                key = str(item.get("Key") or "")
+                if not key:
+                    continue
+                relative = _safe_relative_key(key)
+                arcname = (Path(prefix) / relative).as_posix()
+                try:
+                    with archive.open(arcname, "w") as target:
+                        client.download_fileobj(settings.storage_s3_bucket, key, target)
+                    count += 1
+                except Exception as exc:
+                    errors += 1
+                    logger.warning("backup_skip key=%s error=%s", key, exc)
+    except Exception as exc:
+        logger.error("backup_pagination_failed after %d objects: %s", count, exc)
+    if errors:
+        logger.warning("backup_completed with %d errors out of %d objects", errors, count + errors)
     return count
